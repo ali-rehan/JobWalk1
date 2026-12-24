@@ -1,0 +1,471 @@
+"use client";
+
+import { Suspense, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
+import Stack from "@mui/material/Stack";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import OnSiteShell, { ONSITE } from "@/components/OnSiteShell";
+import SurveyFormEachLine from "@/components/SurveyFormEachLine";
+import { useSignedInPerson } from "@/components/useSignedInPerson";
+import { loadDraft, loadSurvey, saveDraft, saveSurvey } from "@/lib/offlineDb";
+import { usePageDebug } from "@/lib/usePageDebug";
+import { useSurveyPhotoSync } from "@/lib/useSurveyPhotoSync";
+
+const DEFAULT_TYPICAL_FOR = "1";
+
+function typicalForFromStorage(value) {
+  const text = String(value ?? "").trim();
+  return /^\d+(\.\d+)?$/.test(text) ? text : DEFAULT_TYPICAL_FOR;
+}
+
+function typicalForForSave(value) {
+  const text = String(value ?? "").trim();
+  return /^\d+(\.\d+)?$/.test(text) ? text : DEFAULT_TYPICAL_FOR;
+}
+
+function cloneLines(nextLines) {
+  return (Array.isArray(nextLines) ? nextLines : []).map((line) => ({
+    ...line,
+    Options: Array.isArray(line?.Options)
+      ? line.Options.map((option) => ({ ...option }))
+      : [],
+    Documents: Array.isArray(line?.Documents) ? [...line.Documents] : [],
+    PhotoService: Array.isArray(line?.PhotoService)
+      ? [...line.PhotoService]
+      : [],
+  }));
+}
+
+function SurveyFormPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const querySurveyId = String(searchParams.get("surveyId") || "").trim();
+  const queryProjectNumber = String(searchParams.get("project") || "").trim();
+  const { person, ready, offline } = useSignedInPerson();
+  const [draft, setDraft] = useState(null);
+  const [surveyId, setSurveyId] = useState(querySurveyId);
+  const [surveyName, setSurveyName] = useState("");
+  const [lines, setLines] = useState([]);
+  const [equipmentTag, setEquipmentTag] = useState("");
+  const [typicalFor, setTypicalFor] = useState(DEFAULT_TYPICAL_FOR);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const draftRef = useRef(null);
+  const linesRef = useRef([]);
+  const surveyNameRef = useRef("");
+  const equipmentTagRef = useRef("");
+  const typicalForRef = useRef(DEFAULT_TYPICAL_FOR);
+
+  const activeProjectNumber = String(
+    draft?.projectNumber || queryProjectNumber || "",
+  );
+
+  useSurveyPhotoSync({
+    projectNumber: activeProjectNumber,
+    surveyId,
+    lines,
+    setLines: (updater) =>
+      setLines((current) =>
+        cloneLines(typeof updater === "function" ? updater(current) : updater),
+      ),
+    loading,
+  });
+
+  usePageDebug(
+    "job-walk/survey",
+    {
+      surveyId: querySurveyId || null,
+      project: queryProjectNumber || null,
+    },
+    {
+      ready,
+      offline,
+      draft,
+      surveyId,
+      surveyName,
+      lines,
+      equipmentTag,
+      typicalFor,
+      loading,
+      error,
+    },
+    [
+      ready,
+      offline,
+      draft,
+      surveyId,
+      surveyName,
+      lines,
+      equipmentTag,
+      typicalFor,
+      loading,
+      error,
+      querySurveyId,
+      queryProjectNumber,
+    ],
+  );
+
+  const fieldSx = {
+    "& .MuiOutlinedInput-root": {
+      bgcolor: "#fff",
+      borderRadius: "14px",
+    },
+  };
+
+  useEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
+
+  useEffect(() => {
+    linesRef.current = lines;
+  }, [lines]);
+
+  useEffect(() => {
+    surveyNameRef.current = surveyName;
+  }, [surveyName]);
+
+  useEffect(() => {
+    equipmentTagRef.current = equipmentTag;
+  }, [equipmentTag]);
+
+  useEffect(() => {
+    typicalForRef.current = typicalFor;
+  }, [typicalFor]);
+
+  async function persistDraft(nextLines = linesRef.current) {
+    if (!person || !draftRef.current) return;
+    const nextDraft = {
+      ...draftRef.current,
+      surveyId,
+      surveyName: surveyNameRef.current,
+      lines: nextLines,
+      equipmentTag: equipmentTagRef.current,
+      typicalFor: typicalForForSave(typicalForRef.current),
+      step: 1,
+      projectNumber: draftRef.current.projectNumber || queryProjectNumber,
+    };
+    draftRef.current = nextDraft;
+    await saveDraft(person, nextDraft);
+  }
+
+  async function saveProjectSurvey(
+    nextLines = linesRef.current,
+    complete = false,
+  ) {
+    const projectNumber = String(
+      draftRef.current?.projectNumber || queryProjectNumber || "",
+    ).trim();
+    const id = String(surveyId || querySurveyId || "").trim();
+    if (!projectNumber || !id) return;
+    try {
+      let Datta = {
+        surveyId: id,
+        surveyName: surveyNameRef.current,
+        lines: nextLines,
+        equipmentTag: equipmentTagRef.current,
+        typicalFor: typicalForForSave(typicalForRef.current),
+        complete,
+      };
+
+      console.log("Each_update_2:", Datta);
+
+      await fetch(
+        `/api/job-walk-projects/${encodeURIComponent(projectNumber)}/surveys`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(Datta),
+        },
+      );
+    } catch {
+      /* answers stay in the draft until the next save reaches the server */
+    }
+  }
+
+  useEffect(() => {
+    if (!ready || !person) return undefined;
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      setError("");
+      setEquipmentTag("");
+      setTypicalFor(DEFAULT_TYPICAL_FOR);
+      typicalForRef.current = DEFAULT_TYPICAL_FOR;
+      let saved = (await loadDraft(person)) || {};
+      if (cancelled) return;
+      const id = querySurveyId || String(saved.surveyId || "").trim();
+      const projectNumber =
+        queryProjectNumber || String(saved.projectNumber || "").trim();
+      if (
+        projectNumber &&
+        String(saved.projectNumber || "") !== projectNumber
+      ) {
+        try {
+          const projectResponse = await fetch(
+            `/api/job-walk-projects/${encodeURIComponent(projectNumber)}`,
+          );
+          const projectData = await projectResponse.json().catch(() => ({}));
+          if (projectResponse.ok && projectData.project) {
+            saved = {
+              ...saved,
+              name: projectData.project.name || saved.name || "",
+              customerName:
+                projectData.project.customerName || saved.customerName || "",
+              address: projectData.project.address || saved.address || "",
+              projectNumber,
+              clientProjectId:
+                projectData.project.clientProjectId ||
+                saved.clientProjectId ||
+                "",
+            };
+          }
+        } catch {
+          saved = { ...saved, projectNumber };
+        }
+      } else if (projectNumber) {
+        saved = { ...saved, projectNumber };
+      }
+      setDraft(saved);
+      draftRef.current = saved;
+      setSurveyId(id);
+      if (!id) {
+        setError("Choose a survey first.");
+        setLoading(false);
+        return;
+      }
+
+      const draftMatchesProject =
+        !projectNumber ||
+        !saved.projectNumber ||
+        String(saved.projectNumber) === projectNumber;
+      const draftMatchesSurvey = draftMatchesProject && saved.surveyId === id;
+      let reuseLines =
+        draftMatchesSurvey &&
+        Array.isArray(saved.lines) &&
+        saved.lines.length > 0
+          ? cloneLines(saved.lines)
+          : null;
+      if (draftMatchesSurvey) {
+        setEquipmentTag(saved.equipmentTag || "");
+        setTypicalFor(typicalForFromStorage(saved.typicalFor));
+      }
+      if (projectNumber) {
+        try {
+          const savedResponse = await fetch(
+            `/api/job-walk-projects/${encodeURIComponent(projectNumber)}/surveys/${encodeURIComponent(id)}`,
+          );
+          const savedData = await savedResponse.json().catch(() => ({}));
+          if (savedResponse.ok && savedData.survey) {
+            if (
+              !reuseLines &&
+              Array.isArray(savedData.survey.lines) &&
+              savedData.survey.lines.length > 0
+            ) {
+              reuseLines = cloneLines(savedData.survey.lines);
+            }
+            setSurveyName(
+              savedData.survey.surveyName || saved.surveyName || "",
+            );
+            if (
+              !draftMatchesSurvey ||
+              (!saved.equipmentTag && !saved.typicalFor)
+            ) {
+              setEquipmentTag(savedData.survey.equipmentTag || "");
+              setTypicalFor(typicalForFromStorage(savedData.survey.typicalFor));
+            }
+          }
+        } catch {
+          /* fall through to the survey template */
+        }
+      }
+      if (reuseLines) {
+        setSurveyName((current) => current || saved.surveyName || "");
+        setLines(reuseLines);
+      }
+
+      try {
+        const response = await fetch(`/api/surveys/${encodeURIComponent(id)}`);
+        const data = await response.json();
+        if (cancelled) return;
+        if (!response.ok) {
+          const cached = await loadSurvey(person, id);
+          if (cached) {
+            setSurveyName(cached.name || saved.surveyName || "");
+            if (!reuseLines) setLines(cloneLines(cached.lines || []));
+            return;
+          }
+          setError(data.error || "Could not load this survey.");
+          return;
+        }
+        setSurveyName(data.survey.name || saved.surveyName || "");
+        if (!reuseLines) setLines(cloneLines(data.survey.lines || []));
+        await saveSurvey(person, data.survey);
+      } catch {
+        if (cancelled) return;
+        const cached = await loadSurvey(person, id);
+        if (cached) {
+          setSurveyName(cached.name || saved.surveyName || "");
+          if (!reuseLines) setLines(cloneLines(cached.lines || []));
+          setError("");
+          return;
+        }
+        if (!reuseLines) setError("Network error. Try again.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, person, querySurveyId, queryProjectNumber]);
+
+  useEffect(() => {
+    if (!person || !draft || loading) return undefined;
+    const handle = setTimeout(() => {
+      persistDraft(lines);
+      saveProjectSurvey(lines, false);
+    }, 250);
+    return () => clearTimeout(handle);
+  }, [
+    person,
+    draft,
+    loading,
+    lines,
+    surveyId,
+    surveyName,
+    equipmentTag,
+    typicalFor,
+  ]);
+
+  useEffect(() => {
+    function saveNow() {
+      persistDraft(linesRef.current);
+      saveProjectSurvey(linesRef.current, false);
+    }
+    function onHide() {
+      if (document.visibilityState === "hidden") saveNow();
+    }
+    window.addEventListener("pagehide", saveNow);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", saveNow);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [person, surveyId]);
+
+  function updateLines(nextLines) {
+    const cloned = cloneLines(nextLines);
+
+    console.log("Each_update_1:", cloned);
+
+    setLines(cloned);
+    persistDraft(cloned);
+    saveProjectSurvey(cloned, false);
+  }
+
+  async function goBack() {
+    await persistDraft(linesRef.current);
+    await saveProjectSurvey(linesRef.current, true);
+    const projectNumber = String(
+      draftRef.current?.projectNumber || queryProjectNumber || "",
+    ).trim();
+    router.push(
+      projectNumber
+        ? `/job-walk/new?project=${encodeURIComponent(projectNumber)}`
+        : "/job-walk/new",
+    );
+  }
+
+  return (
+    <OnSiteShell
+      backLabel="Job walk"
+      title={surveyName || "Survey"}
+      onBack={goBack}
+    >
+      {!ready || loading ? (
+        <Typography sx={{ color: ONSITE.MUTED }}>Loading survey…</Typography>
+      ) : null}
+      {offline ? (
+        <Alert
+          severity="info"
+          sx={{ mb: 2 }}
+        >
+          No signal. Answers stay on this phone.
+        </Alert>
+      ) : null}
+      {error ? <Alert severity="error">{error}</Alert> : null}
+      {!loading && !error ? (
+        <Stack
+          spacing={1.5}
+          sx={{
+            bgcolor: "#fff",
+            borderRadius: "20px",
+            p: 2,
+            mb: 1.5,
+            boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
+          }}
+        >
+          <TextField
+            label="Equipment tag"
+            value={equipmentTag}
+            onChange={(event) => setEquipmentTag(event.target.value)}
+            fullWidth
+            sx={fieldSx}
+          />
+          <TextField
+            label="Quantity (typical)"
+            type="number"
+            value={typicalFor}
+            onChange={(event) => setTypicalFor(event.target.value)}
+            fullWidth
+            slotProps={{ htmlInput: { min: 0, inputMode: "numeric", step: 1 } }}
+            sx={fieldSx}
+          />
+        </Stack>
+      ) : null}
+      {!loading && !error && lines.length === 0 ? (
+        <Typography sx={{ color: ONSITE.MUTED }}>
+          This survey has no information lines.
+        </Typography>
+      ) : null}
+      <Stack spacing={1}>
+        {lines.map((line, index) => (
+          <SurveyFormEachLine
+            key={line.key || `${index}-${line.field1 || line}`}
+            index={index}
+            FormLine={line}
+            FormLines={lines}
+            NewFormLines={updateLines}
+            PickCheckBox={false}
+            projectNumber={String(draft?.projectNumber || queryProjectNumber || "")}
+            surveyId={surveyId}
+          />
+        ))}
+      </Stack>
+      <Button
+        variant="contained"
+        fullWidth
+        onClick={goBack}
+        sx={{
+          mt: 2,
+          bgcolor: ONSITE.ORANGE,
+          "&:hover": { bgcolor: "#DC7A16" },
+          borderRadius: "14px",
+        }}
+      >
+        Done
+      </Button>
+    </OnSiteShell>
+  );
+}
+
+export default function JobWalkSurveyPage() {
+  return (
+    <Suspense fallback={null}>
+      <SurveyFormPage />
+    </Suspense>
+  );
+}

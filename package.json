@@ -1,0 +1,45 @@
+{
+  "name": "JobWalkApp",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "cap:sync": "cap sync android",
+    "cap:android": "cap open android",
+    "icons": "node scripts/generate-pwa-icons.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.901.0",
+    "@aws-sdk/client-s3": "^3.1165.0",
+    "@aws-sdk/client-ses": "^3.901.0",
+    "@aws-sdk/client-sns": "^3.901.0",
+    "@aws-sdk/lib-dynamodb": "^3.901.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@emotion/cache": "^11.14.0",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.0",
+    "@mui/icons-material": "^7.3.4",
+    "@mui/material": "^7.3.4",
+    "@mui/material-nextjs": "^7.3.4",
+    "@reduxjs/toolkit": "^2.13.0",
+    "jose": "^6.1.0",
+    "next": "^16.1.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-redux": "^9.3.0",
+    "redux-persist": "^6.0.0",
+    "tesseract.js": "^7.0.0",
+    "twilio": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "sharp": "^0.34.5",
+    "eslint": "^9.37.0",
+    "eslint-config-next": "^16.1.0"
+  }
+}

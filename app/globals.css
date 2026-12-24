@@ -1,0 +1,15 @@
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Next.js dev-tools floating badge (not used in production builds) */
+#devtools-indicator {
+  display: none !important;
+  pointer-events: none !important;
+}
