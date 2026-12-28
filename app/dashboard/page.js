@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -16,6 +16,14 @@ import { usePageDebug } from "@/lib/usePageDebug";
 import { firstName } from "@/lib/homeCalendar";
 
 const tabs = ["Job walk", "Personnel", "Setup"];
+
+function tabIndexFromParam(value) {
+  const key = String(value || "").trim().toLowerCase();
+  if (key === "setup") return 2;
+  if (key === "personnel") return 1;
+  if (key === "job-walk" || key === "jobwalk" || key === "job walk") return 0;
+  return 0;
+}
 
 const dashboardContentSx = {
   "& .MuiButton-contained": {
@@ -52,10 +60,15 @@ const dashboardContentSx = {
   },
 };
 
-export default function DashboardPage() {
+function DashboardPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { person, ready } = useSignedInPerson();
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(() => tabIndexFromParam(searchParams.get("tab")));
+
+  useEffect(() => {
+    setTab(tabIndexFromParam(searchParams.get("tab")));
+  }, [searchParams]);
   const companyId = person?.CompanyId || person?.companyId || "";
   const name = firstName(person);
 
@@ -142,5 +155,13 @@ export default function DashboardPage() {
         </Stack>
       ) : null}
     </OnSiteShell>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={null}>
+      <DashboardPageContent />
+    </Suspense>
   );
 }

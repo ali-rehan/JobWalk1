@@ -49,7 +49,7 @@ function SurveyFormPage() {
   const [surveyId, setSurveyId] = useState(querySurveyId);
   const [surveyName, setSurveyName] = useState("");
   const [lines, setLines] = useState([]);
-  const [name, setName] = useState("");
+  const [name, setName] = useState("(Share Selected)");
   const [equipmentTag, setEquipmentTag] = useState("");
   const [typicalFor, setTypicalFor] = useState("");
   const [loading, setLoading] = useState(true);
@@ -164,6 +164,7 @@ function SurveyFormPage() {
       setLoading(true);
       setError("");
       let saved = (await loadDraft(person)) || {};
+      console.log("Saved Draft", saved);
       if (cancelled) return;
       const id = querySurveyId || String(saved.surveyId || "").trim();
       const projectNumber =
@@ -416,9 +417,10 @@ function SurveyFormPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           surveyId: newSurveyId,
-          surveyName: `${baseName} (shared selection)`,
+          surveyName: `${baseName} ${name}`,
           lines: cloneLines(selectedLines),
-          equipmentTag: `${equipmentTagRef.current} (shared selection)`, //equipmentTagRef.current,
+          equipmentTag: `${equipmentTagRef.current} ${name}`, //equipmentTagRef.current,
+          ShareName: name,
           typicalFor: typicalForRef.current,
           complete: true,
           sourceSurveyId,
@@ -430,9 +432,10 @@ function SurveyFormPage() {
 
 let ShowDatatt = {
   surveyId: newSurveyId,
-  surveyName: `${baseName} (shared selection)`,
+  surveyName: `${baseName} ${name}`,
   lines: cloneLines(selectedLines),
-  equipmentTag: equipmentTagRef.current,
+  equipmentTag: `${equipmentTagRef.current} ${name}`,
+  ShareName: name,
   typicalFor: typicalForRef.current,
   complete: true,
   sourceSurveyId,
@@ -546,10 +549,13 @@ let ShowDatatt = {
     ).trim();
     router.push(
       projectNumber
-        ? `/job-walk/new?project=${encodeURIComponent(projectNumber)}`
-        : "/job-walk/new",
+        ? `/job-walk/DisplayProject?project=${encodeURIComponent(projectNumber)}`
+        : "/job-walk/DisplayProject",
     );
   }
+
+  
+
 
   return (
     <OnSiteShell
@@ -588,7 +594,7 @@ let ShowDatatt = {
         >       
 
         <Typography sx={{ fontSize: 24, fontWeight: 800 }}>
-          Selected Share Survey Instructions:
+        Instructions: Selected Share 
         </Typography>
         <Typography sx={{ fontSize: 16, fontWeight: 400 }}>
         Typically, Selected Share is used to send limited information to sub-contractors or vendors. 
@@ -616,7 +622,7 @@ let ShowDatatt = {
           }}
         >     
         <Typography sx={{ fontSize: 24, fontWeight: 800 }}>
-          Share All Survey Instructions:
+          Instructions: Share All Boxes 
         </Typography>
       <Typography sx={{ fontSize: 16, fontWeight: 400 }}>
           Use Share All button to share all boxes at once. The notes and pictures will stay the same as the original survey.
@@ -663,6 +669,7 @@ let ShowDatatt = {
             surveyId={surveyId}
           />
         ))}
+        
       </Stack>
       <Stack direction="row" spacing={1.25} sx={{ mt: 2 }}>
         <Button

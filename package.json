@@ -12,6 +12,7 @@
     "icons": "node scripts/generate-pwa-icons.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1197.0",
     "@aws-sdk/client-dynamodb": "^3.901.0",
     "@aws-sdk/client-s3": "^3.1165.0",
     "@aws-sdk/client-ses": "^3.901.0",
@@ -28,7 +29,9 @@
     "@mui/material-nextjs": "^7.3.4",
     "@reduxjs/toolkit": "^2.13.0",
     "jose": "^6.1.0",
+    "mammoth": "^1.13.1",
     "next": "^16.1.0",
+    "pdf-parse": "^2.4.5",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-redux": "^9.3.0",
@@ -38,9 +41,9 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
-    "sharp": "^0.34.5",
     "eslint": "^9.37.0",
-    "eslint-config-next": "^16.1.0"
+    "eslint-config-next": "^16.1.0",
+    "sharp": "^0.34.5"
   },
   "allowScripts": {
     "sharp@0.35.6": true,

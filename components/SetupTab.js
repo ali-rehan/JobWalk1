@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import CardHeader from "@mui/material/CardHeader";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
@@ -45,7 +51,9 @@ function templatePreviewLines(template) {
     }));
 }
 
+
 export default function SetupTab() {
+  const router = useRouter();
   const [templates, setTemplates] = useState([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -56,6 +64,9 @@ export default function SetupTab() {
   const [information, setInformation] = useState("");
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -117,6 +128,43 @@ export default function SetupTab() {
     closeTemplateMenu();
   }
 
+  function openDeleteDialog() {
+    setDeleteError("");
+    setDeleteDialogOpen(true);
+    closeTemplateMenu();
+  }
+
+  function closeDeleteDialog() {
+    if (deleting) return;
+    setDeleteDialogOpen(false);
+    setDeleteError("");
+  }
+
+  async function confirmDeleteTemplate() {
+    if (!activeTemplate?.id) return;
+    setDeleteError("");
+    setDeleting(true);
+    try {
+      const response = await fetch(`/api/templates/${encodeURIComponent(activeTemplate.id)}`, {
+        method: "DELETE",
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setDeleteError(data.error || "Could not delete this template.");
+        return;
+      }
+      const deletedId = activeTemplate.id;
+      setTemplates((current) => current.filter((item) => item.id !== deletedId));
+      if (drawer !== null) closeDrawer();
+      setDeleteDialogOpen(false);
+      setActiveTemplate(null);
+    } catch {
+      setDeleteError("Network error. Try again.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   async function onSave(template) {
     setFormError("");
     setSaving(true);
@@ -170,9 +218,15 @@ export default function SetupTab() {
 
   return (
     <Stack spacing={2}>
-      <Box>
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
         <Button variant="contained" onClick={openCreateDrawer}>
           New template
+        </Button>
+        <Button
+          variant="outlined"
+          onClick={() => router.push("/dashboard/generate-template-ai")}
+        >
+          Generate Template with AI
         </Button>
       </Box>
 
@@ -209,7 +263,39 @@ export default function SetupTab() {
       >
         <MenuItem onClick={openEditDrawer}>Edit</MenuItem>
         <MenuItem onClick={openPreviewDrawer}>Preview</MenuItem>
+        <MenuItem onClick={openDeleteDialog} sx={{ color: "error.main" }}>
+          Delete
+        </MenuItem>
       </Menu>
+
+      <Dialog open={deleteDialogOpen} onClose={closeDeleteDialog} fullWidth maxWidth="xs">
+        <DialogTitle>Delete template?</DialogTitle>
+        <DialogContent>
+          {deleteError ? (
+            <Alert severity="error" sx={{ mb: 1.5 }}>
+              {deleteError}
+            </Alert>
+          ) : null}
+          <DialogContentText>
+            {activeTemplate?.name
+              ? `“${activeTemplate.name}” will be removed permanently. This cannot be undone.`
+              : "This template will be removed permanently. This cannot be undone."}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={closeDeleteDialog} disabled={deleting}>
+            Cancel
+          </Button>
+          <Button
+            onClick={confirmDeleteTemplate}
+            color="error"
+            variant="contained"
+            disabled={deleting}
+          >
+            {deleting ? "Deleting…" : "Delete"}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <ActionDrawer
         open={drawer !== null}

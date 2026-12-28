@@ -1,6 +1,25 @@
 import { requireCompanyPerson } from "@/lib/companyContext";
 import { errorResponse, json } from "@/lib/http";
-import { updateTemplate } from "@/lib/templates";
+import {
+  deleteTemplate,
+  getTemplate,
+  surveyDefinitionFromTemplate,
+  updateTemplate,
+} from "@/lib/templates";
+
+export async function GET(_request, { params }) {
+  try {
+    const { companyId } = await requireCompanyPerson();
+    const { templateId } = await params;
+    const template = await getTemplate(companyId, templateId);
+    return json({
+      template,
+      survey: surveyDefinitionFromTemplate(template),
+    });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
 
 export async function PATCH(request, { params }) {
   try {
@@ -15,6 +34,17 @@ export async function PATCH(request, { params }) {
       Lines: body.Lines,
     });
     return json({ template });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+export async function DELETE(_request, { params }) {
+  try {
+    const { companyId } = await requireCompanyPerson();
+    const { templateId } = await params;
+    const result = await deleteTemplate({ companyId, templateId });
+    return json({ ok: true, templateId: result.id });
   } catch (error) {
     return errorResponse(error);
   }

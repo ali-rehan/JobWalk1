@@ -18,6 +18,10 @@ export function proxy(request) {
     return NextResponse.next();
   }
 
+  if (path === "/job-walk/ShareSubGroup" || path.startsWith("/job-walk/ShareSubGroup/")) {
+    return NextResponse.next();
+  }
+
   if (protectedPath && !session) {
     return NextResponse.redirect(new URL("/", request.url));
   }

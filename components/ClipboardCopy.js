@@ -51,8 +51,8 @@ export default function ClipboardCopy(props) {
     
 
     return (
-        <div>
-            <Card>
+        <div style={{ maxWidth: '100%' }}>
+            <Card sx={{ maxWidth: '100%', overflow: 'hidden' }}>
                 <CardHeader
                     title="Share Link"                    
                     avatar={
@@ -63,15 +63,27 @@ export default function ClipboardCopy(props) {
                 />
                 <CardContent>
                     
-                    <Typography sx={{ color: red[500] }} variant="h4" gutterBottom component="div">
+                    <Typography
+                        component="div"
+                        gutterBottom
+                        sx={{
+                            color: red[500],
+                            fontSize: { xs: '0.9rem', sm: '1rem' },
+                            fontWeight: 600,
+                            lineHeight: 1.45,
+                            wordBreak: 'break-all',
+                            overflowWrap: 'anywhere',
+                        }}
+                    >
                         {props.copyText}
                     </Typography>
 
                 </CardContent>
-                <CardActions>
+                <CardActions sx={{ flexWrap: 'wrap', gap: 1 }}>
                     <Stack
-                        direction={{ xs: 'row' }}
-                        spacing={2}
+                        direction={{ xs: 'column' }}
+                        spacing={1}
+                        sx={{ width: '100%' }}
                     >
                         <a href={`mailto:?subject=${props.newtitle}%20&body=%0D%0APlease%20use%20following%20link%3A%0D%0A%0D%0A${props.copyText}`}>
                             <Button

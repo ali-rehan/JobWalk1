@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useSelector } from "react-redux";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -15,7 +16,12 @@ import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import CardHeader from "@mui/material/CardHeader";
 import { listPendingJobWalks } from "@/lib/offlineDb";
+import ActionDrawer from "@/components/ActionDrawer";
+import { NewJobWalkForm } from "@/app/job-walk/new/NewJobWalkForm";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
+import IconButton from "@mui/material/IconButton";
 
 function dateInputValue(date) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -27,6 +33,7 @@ function defaultDates() {
   const to = new Date();
   const from = new Date();
   from.setDate(to.getDate() - 30);
+  to.setDate(to.getDate() + 1);
   return { from: dateInputValue(from), to: dateInputValue(to) };
 }
 
@@ -39,7 +46,17 @@ function formatDateTime(value) {
   }).format(date);
 }
 
+function openJobWalkEditor(router, walk) {
+  const number = String(walk?.projectNumber || "").trim();
+  if (number) {
+    router.push(`/job-walk/new?project=${encodeURIComponent(number)}`);
+    return;
+  }
+  router.push("/job-walk/new");
+}
+
 export default function JobWalkTab() {
+  const router = useRouter();
   const initial = defaultDates();
   const [from, setFrom] = useState(initial.from);
   const [to, setTo] = useState(initial.to);
@@ -50,6 +67,7 @@ export default function JobWalkTab() {
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [drawerWalk, setDrawerWalk] = useState(null);
   const person = useSelector((state) => state.checkin.person);
 
   const datesInvalid = !from || !to || from > to;
@@ -190,7 +208,7 @@ export default function JobWalkTab() {
               <TableHead>
                 <TableRow>
                   <TableCell>Job walk name</TableCell>
-                  <TableCell>Project</TableCell>
+                  {/* <TableCell>Project</TableCell> */}
                   <TableCell>Location / customer</TableCell>
                   <TableCell>Date and time</TableCell>
                   <TableCell>Person who conducted the job walk</TableCell>
@@ -198,9 +216,18 @@ export default function JobWalkTab() {
               </TableHead>
               <TableBody>
                 {visible.map((walk) => (
-                  <TableRow key={walk.id} hover>
+                  <TableRow
+                    key={walk.id}
+                    hover
+                  //  onClick={() => openJobWalkEditor(router, walk)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setDrawerWalk(walk);
+                  }}
+                    sx={{ cursor: "pointer" }}
+                  >
                     <TableCell>{walk.name}</TableCell>
-                    <TableCell>{walk.projectNumber || "—"}</TableCell>
+                    {/* <TableCell>{walk.projectNumber || "—"}</TableCell> */}
                     <TableCell>{walk.locationCustomer || "—"}</TableCell>
                     <TableCell>{formatDateTime(walk.dateTime)}</TableCell>
                     <TableCell>{walk.conductedBy || "—"}</TableCell>
@@ -213,11 +240,25 @@ export default function JobWalkTab() {
           <Stack spacing={1.5} sx={{ display: { xs: "flex", md: "none" } }}>
             {visible.map((walk) => (
               <Card key={walk.id} elevation={0}>
+                <CardHeader
+              title={<Typography variant="subtitle1">{walk.name}</Typography>}
+              action={
+                <IconButton
+                  aria-label="Job walk options"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setDrawerWalk(walk);
+                  }}
+                >
+                  <MoreVertIcon />
+                </IconButton>
+              }
+            />
                 <CardContent>
-                  <Typography variant="subtitle1">{walk.name}</Typography>
-                  <Typography color="text.secondary" variant="body2">
+                  
+                  {/* <Typography color="text.secondary" variant="body2">
                     {walk.projectNumber ? `Project ${walk.projectNumber}` : "No project number"}
-                  </Typography>
+                  </Typography> */}
                   <Typography color="text.secondary" variant="body2">
                     {walk.locationCustomer || "—"}
                   </Typography>
@@ -231,6 +272,18 @@ export default function JobWalkTab() {
           </Stack>
         </>
       ) : null}
+
+      <ActionDrawer
+        open={Boolean(drawerWalk)}
+        title={drawerWalk?.name || "Job walk"}
+        onClose={() => setDrawerWalk(null)}
+      >
+        {drawerWalk ? (
+          <Suspense fallback={<Typography sx={{ color: "#7B8494" }}>Loading job walk…</Typography>}>
+            <NewJobWalkForm projectNumber={drawerWalk.projectNumber} />
+          </Suspense>
+        ) : null}
+      </ActionDrawer>
     </Stack>
   );
 }

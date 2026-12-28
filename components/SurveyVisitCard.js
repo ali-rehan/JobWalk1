@@ -3,6 +3,7 @@
 import { useState } from "react";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import Box from "@mui/material/Box";
+import Checkbox from "@mui/material/Checkbox";
 import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
@@ -22,6 +23,9 @@ export default function SurveyVisitCard({
   subtitle,
   badge = "Survey",
   leading,
+  selectable = false,
+  selected = false,
+  onSelectedChange,
   onClick,
   onEdit,
   onShare,
@@ -61,7 +65,15 @@ export default function SurveyVisitCard({
         boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
       }}
     >
-      {leading ? (
+      {selectable ? (
+        <Checkbox
+          checked={selected}
+          onClick={(event) => event.stopPropagation()}
+          onChange={(event) => onSelectedChange?.(event.target.checked)}
+          sx={{ flexShrink: 0, ml: -0.5 }}
+          inputProps={{ "aria-label": `Select ${title}` }}
+        />
+      ) : leading ? (
         <Box sx={{ width: 52, flexShrink: 0 }}>
           <Typography sx={{ fontWeight: 700, fontSize: "0.82rem", color: ONSITE.NAVY, lineHeight: 1.15 }}>
             {leading}

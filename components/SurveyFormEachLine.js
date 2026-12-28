@@ -171,6 +171,12 @@ export default function InteractiveList(props) {
     props.NewFormLines(FormLines);
   };
 
+  const ProcessTitleBox = (selection) => {
+    let FormLines = props.FormLines;
+    FormLines[props.index].field1 = selection;
+    props.NewFormLines(FormLines);
+  };
+
   const ProcessImages = (selection) => {
     let FormLines = props.FormLines;
     let NewList = {
@@ -272,7 +278,8 @@ export default function InteractiveList(props) {
       const edited = await editPhoto(jpeg);
       if (!edited) return;
       setReadingPhoto(true);
-    //  const words = await recognizeNameplate(edited);
+      // const readwords = await recognizeNameplate(edited);
+      // console.log("Read words", readwords);
       const words = "";
       const current = props.FormLines?.[props.index] || props.FormLine || {};
       const existing = String(photoNotesDraftRef.current || "").trim();
@@ -361,7 +368,7 @@ export default function InteractiveList(props) {
                         <CheckCircleIcon color="error" />
                       </IconButton>
                     ) : null}
-
+                  {props.FormLine.field1 !== "" && props.FormLine.field1 !== null ? (
                     <Typography
                       variant="h5"
                       component="div"
@@ -369,6 +376,12 @@ export default function InteractiveList(props) {
                     >
                       {props.FormLine.field1}
                     </Typography>
+) : (<LineTextField
+                      label="Title"
+                      name="Title"
+                      value={props.FormLine.field1 || ""}
+                      onCommit={ProcessTitleBox} />
+                      )}
                   </Stack>
           }
           subheader={`Item # ${props.index + 1}`}

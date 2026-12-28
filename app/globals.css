@@ -13,3 +13,15 @@ body {
   display: none !important;
   pointer-events: none !important;
 }
+
+/* Google Places Autocomplete dropdown above MUI drawers/modals */
+.pac-container,
+gmp-place-autocomplete {
+  z-index: 1400;
+}
+
+.jobwalk-place-autocomplete-host gmp-place-autocomplete,
+.jobwalk-place-autocomplete {
+  width: 100%;
+  color-scheme: light;
+}

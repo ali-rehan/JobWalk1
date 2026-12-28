@@ -138,7 +138,7 @@ export default function JobWalkProjectPage() {
               ))
             )}
           </Stack>
-
+{/* 
           <Box sx={{ bgcolor: "#fff", borderRadius: "20px", overflow: "hidden", boxShadow: "0 8px 24px rgba(27,36,48,0.06)" }}>
             <Stack direction="row" alignItems="center" spacing={1.25} sx={{ px: 2, py: 1.5 }}>
               <CheckCircleIcon sx={{ color: walks.length ? "#1F9D55" : ONSITE.MUTED }} />
@@ -163,11 +163,11 @@ export default function JobWalkProjectPage() {
                 </Box>
               ))
             )}
-          </Box>
+          </Box> */}
 
           <Button
             component={Link}
-            href={`/job-walk/new?project=${encodeURIComponent(project.projectNumber)}`}
+            href={`/job-walk/DisplayProject?project=${encodeURIComponent(project.projectNumber)}`}
             variant="contained"
             sx={{ bgcolor: ONSITE.ORANGE, "&:hover": { bgcolor: "#DC7A16" }, borderRadius: "14px" }}
           >

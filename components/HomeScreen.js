@@ -16,7 +16,10 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import { listPendingJobWalks } from "@/lib/offlineDb";
+import {
+  listPendingJobWalkProjects,
+  listPendingJobWalks,
+} from "@/lib/offlineDb";
 import { usePageDebug } from "@/lib/usePageDebug";
 import {
   WEEKDAY_LABELS,
@@ -33,7 +36,10 @@ import {
   startOfWeekMonday,
   visibleRange,
 } from "@/lib/homeCalendar";
-import { signOutAndLeave, useSignedInPerson } from "@/components/useSignedInPerson";
+import {
+  signOutAndLeave,
+  useSignedInPerson,
+} from "@/components/useSignedInPerson";
 import JobWalkSiteFooter from "@/components/JobWalkSiteFooter";
 
 const NAVY = "#1B2430";
@@ -47,10 +53,29 @@ function pendingToWalk(item) {
     name: item.body?.name || "Job walk",
     customerName: item.body?.customerName || "",
     address: item.body?.address || "",
-    locationCustomer: [item.body?.address, item.body?.customerName].filter(Boolean).join(" / "),
+    locationCustomer: [item.body?.address, item.body?.customerName]
+      .filter(Boolean)
+      .join(" / "),
     conductedBy: "",
     dateTime: item.createdAt || item.body?.createdAt || "",
     projectNumber: item.body?.projectNumber || "",
+    pending: true,
+  };
+}
+
+function pendingProjectToWalk(item) {
+  return {
+    id: `pending-project-${item.id}`,
+    name: item.body?.name || "Job walk",
+    customerName: item.body?.customerName || "",
+    address: item.body?.address || "",
+    locationCustomer: [item.body?.address, item.body?.customerName]
+      .filter(Boolean)
+      .join(" / "),
+    conductedBy: "",
+    dateTime: item.createdAt || item.body?.createdAt || "",
+    projectNumber: item.body?.projectNumber || "",
+    clientProjectId: item.body?.clientProjectId || "",
     pending: true,
   };
 }
@@ -86,14 +111,28 @@ function SummaryCard({ icon, iconBg, iconColor, title, detail }) {
         {icon}
       </Box>
       <Box sx={{ minWidth: 0 }}>
-        <Typography sx={{ fontWeight: 700, fontSize: "0.95rem", lineHeight: 1.2 }}>{title}</Typography>
-        <Typography sx={{ color: "#7B8494", fontSize: "0.78rem" }}>{detail}</Typography>
+        <Typography
+          sx={{ fontWeight: 700, fontSize: "0.95rem", lineHeight: 1.2 }}
+        >
+          {title}
+        </Typography>
+        <Typography sx={{ color: "#7B8494", fontSize: "0.78rem" }}>
+          {detail}
+        </Typography>
       </Box>
     </Box>
   );
 }
 
-function DayCell({ day, selectedKey, todayKey, month, counts, onSelect, compact }) {
+function DayCell({
+  day,
+  selectedKey,
+  todayKey,
+  month,
+  counts,
+  onSelect,
+  compact,
+}) {
   const key = dateKey(day);
   const selected = key === selectedKey;
   const today = key === todayKey;
@@ -157,6 +196,7 @@ export default function HomeScreen() {
   const [view, setView] = useState("week");
   const [walks, setWalks] = useState([]);
   const [pending, setPending] = useState([]);
+  const [pendingProjects, setPendingProjects] = useState([]);
   const [peopleCount, setPeopleCount] = useState(null);
   const [error, setError] = useState("");
   const [menuAnchor, setMenuAnchor] = useState(null);
@@ -204,8 +244,14 @@ export default function HomeScreen() {
     if (!person) return undefined;
     let cancelled = false;
     async function refreshPending() {
-      const items = await listPendingJobWalks(person);
-      if (!cancelled) setPending(items);
+      const [items, projects] = await Promise.all([
+        listPendingJobWalks(person),
+        listPendingJobWalkProjects(person),
+      ]);
+      if (!cancelled) {
+        setPending(items);
+        setPendingProjects(projects);
+      }
     }
     refreshPending();
     function onChanged() {
@@ -214,10 +260,12 @@ export default function HomeScreen() {
     }
     window.addEventListener("jobwalks-changed", onChanged);
     window.addEventListener("jobwalks-sync", onChanged);
+    window.addEventListener("projects-changed", onChanged);
     return () => {
       cancelled = true;
       window.removeEventListener("jobwalks-changed", onChanged);
       window.removeEventListener("jobwalks-sync", onChanged);
+      window.removeEventListener("projects-changed", onChanged);
     };
   }, [person]);
 
@@ -240,7 +288,9 @@ export default function HomeScreen() {
       } catch {
         if (!cancelled) {
           setWalks([]);
-          setError("No signal. Saved job walks on this phone still appear below.");
+          setError(
+            "No signal. Saved job walks on this phone still appear below.",
+          );
         }
       }
     })();
@@ -257,7 +307,9 @@ export default function HomeScreen() {
         const response = await fetch("/api/personnel");
         const data = await response.json();
         if (cancelled || !response.ok) return;
-        setPeopleCount(Array.isArray(data.personnel) ? data.personnel.length : 0);
+        setPeopleCount(
+          Array.isArray(data.personnel) ? data.personnel.length : 0,
+        );
       } catch {
         if (!cancelled) setPeopleCount(null);
       }
@@ -269,8 +321,27 @@ export default function HomeScreen() {
 
   const allWalks = useMemo(() => {
     const pendingWalks = pending.map(pendingToWalk);
-    return [...pendingWalks, ...walks];
-  }, [pending, walks]);
+    const syncedProjectNumbers = new Set(
+      walks
+        .map((walk) => String(walk.projectNumber || "").trim())
+        .filter(Boolean),
+    );
+    const syncedClientIds = new Set(
+      walks
+        .map((walk) => String(walk.clientProjectId || "").trim())
+        .filter(Boolean),
+    );
+    const pendingProjectWalks = pendingProjects
+      .map(pendingProjectToWalk)
+      .filter((walk) => {
+        if (walk.projectNumber && syncedProjectNumbers.has(walk.projectNumber))
+          return false;
+        if (walk.clientProjectId && syncedClientIds.has(walk.clientProjectId))
+          return false;
+        return true;
+      });
+    return [...pendingWalks, ...pendingProjectWalks, ...walks];
+  }, [pending, pendingProjects, walks]);
 
   const counts = useMemo(() => {
     const next = {};
@@ -288,13 +359,19 @@ export default function HomeScreen() {
       .sort((a, b) => String(a.dateTime).localeCompare(String(b.dateTime)));
   }, [allWalks, selectedKey]);
 
-  const syncedLabel = offline ? "Offline" : pending.length ? "Pending" : "Synced";
+  const syncedLabel = offline
+    ? "Offline"
+    : pending.length
+      ? "Pending"
+      : "Synced";
   const syncedColor = offline || pending.length ? "#C47B12" : "#1F9D55";
   const month = selected.getMonth();
 
   function shiftPeriod(direction) {
     if (view === "week") {
-      setSelected((current) => addDays(startOfWeekMonday(current), direction * 7));
+      setSelected((current) =>
+        addDays(startOfWeekMonday(current), direction * 7),
+      );
       return;
     }
     setSelected((current) => addMonths(current, direction));
@@ -335,7 +412,11 @@ export default function HomeScreen() {
           >
             ‹ Office
           </Button>
-          <Typography sx={{ fontWeight: 700, fontSize: "1.05rem", whiteSpace: "nowrap" }}>Job Walk App</Typography>
+          <Typography
+            sx={{ fontWeight: 700, fontSize: "1.05rem", whiteSpace: "nowrap" }}
+          >
+            Job Walk App
+          </Typography>
           <IconButton
             aria-label="More options"
             onClick={(event) => setMenuAnchor(event.currentTarget)}
@@ -359,271 +440,368 @@ export default function HomeScreen() {
           }}
         >
           <Box sx={{ flex: 1 }}>
-          {!ready ? (
-            <Typography sx={{ color: "#7B8494" }}>Loading…</Typography>
-          ) : (
-            <Stack spacing={2}>
-              <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-                <Box>
-                  <Typography sx={{ color: "#8B93A1", fontSize: "0.82rem" }}>
-                    {formatHeaderDate(today)}
-                  </Typography>
-                  <Typography sx={{ fontWeight: 800, fontSize: "1.7rem", color: NAVY, lineHeight: 1.15 }}>
-                    {greeting}
-                  </Typography>
-                </Box>
-                <Stack alignItems="flex-end" spacing={0.5} sx={{ mt: 0.5 }}>
-                  <Box
-                    sx={{
-                      px: 1.1,
-                      py: 0.45,
-                      borderRadius: 999,
-                      bgcolor: "#fff",
-                      boxShadow: "0 4px 14px rgba(27,36,48,0.06)",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 0.7,
-                    }}
-                  >
-                    <Box sx={{ width: 8, height: 8, borderRadius: "50%", bgcolor: syncedColor }} />
-                    <Typography sx={{ fontSize: "0.78rem", fontWeight: 600, color: NAVY }}>
-                      {syncedLabel}
-                    </Typography>
-                  </Box>
-                  <Button
-                    onClick={onSignOut}
-                    sx={{
-                      minHeight: 32,
-                      px: 0.5,
-                      py: 0,
-                      color: NAVY,
-                      fontWeight: 700,
-                      fontSize: "0.82rem",
-                      textTransform: "none",
-                    }}
-                  >
-                    Sign out
-                  </Button>
-                </Stack>
-              </Stack>
-
-              <Stack direction="row" spacing={1.25}>
-                <SummaryCard
-                  icon={<BoltOutlinedIcon sx={{ fontSize: 20 }} />}
-                  iconBg="#EEE8FF"
-                  iconColor="#6D5AE6"
-                  title="Job Walk"
-                  detail={`${counts[selectedKey] || 0} ${(counts[selectedKey] || 0) === 1 ? "walk" : "walks"}`}
-                />
-                <SummaryCard
-                  icon={<DashboardOutlinedIcon sx={{ fontSize: 20 }} />}
-                  iconBg="#FFF1DE"
-                  iconColor="#E08A1E"
-                  title="Dashboard"
-                  detail={peopleCount == null ? "Review" : `${peopleCount} people`}
-                />
-              </Stack>
-
-              <Stack direction="row" spacing={1.25}>
-                <Button
-                  component={Link}
-                  href="/job-walk/new?fresh=1"
-                  startIcon={<AddIcon />}
-                  sx={{
-                    flex: 1,
-                    minHeight: 46,
-                    borderRadius: "14px",
-                    bgcolor: ORANGE,
-                    color: "#fff",
-                    fontWeight: 700,
-                    "&:hover": { bgcolor: "#DC7A16" },
-                  }}
-                >
-                  New Job Walk
-                </Button>
-                <Button
-                  component={Link}
-                  href="/dashboard"
-                  startIcon={<AddIcon />}
-                  sx={{
-                    flex: 1,
-                    minHeight: 46,
-                    borderRadius: "14px",
-                    bgcolor: BLUE,
-                    color: "#fff",
-                    fontWeight: 700,
-                    "&:hover": { bgcolor: "#245CD1" },
-                  }}
-                >
-                  Dashboard
-                </Button>
-              </Stack>
-
-              <Stack direction="row" alignItems="center" justifyContent="space-between">
-                <Stack direction="row" alignItems="center" spacing={0.25}>
-                  <IconButton aria-label="Previous" onClick={() => shiftPeriod(-1)} size="small">
-                    <ChevronLeftIcon />
-                  </IconButton>
-                  <Typography sx={{ fontWeight: 700, color: NAVY, minWidth: 132, textAlign: "center" }}>
-                    {formatMonthYear(selected)}
-                  </Typography>
-                  <IconButton aria-label="Next" onClick={() => shiftPeriod(1)} size="small">
-                    <ChevronRightIcon />
-                  </IconButton>
-                </Stack>
-                <Box
-                  sx={{
-                    display: "flex",
-                    bgcolor: "#E7EBF1",
-                    borderRadius: 999,
-                    p: 0.35,
-                  }}
-                >
-                  {["week", "month"].map((option) => (
-                    <Button
-                      key={option}
-                      onClick={() => setView(option)}
-                      sx={{
-                        minHeight: 30,
-                        px: 1.4,
-                        borderRadius: 999,
-                        fontSize: "0.78rem",
-                        fontWeight: 700,
-                        bgcolor: view === option ? NAVY : "transparent",
-                        color: view === option ? "#fff" : "#5C6675",
-                        "&:hover": { bgcolor: view === option ? NAVY : "rgba(27,36,48,0.06)" },
-                      }}
-                    >
-                      {option === "week" ? "Week" : "Month"}
-                    </Button>
-                  ))}
-                </Box>
-              </Stack>
-
-              <Box>
-                <Box
-                  sx={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(7, 1fr)",
-                    mb: 0.75,
-                  }}
-                >
-                  {WEEKDAY_LABELS.map((label, index) => (
-                    <Typography
-                      key={`${label}-${index}`}
-                      sx={{ textAlign: "center", color: "#9AA3B2", fontSize: "0.75rem", fontWeight: 700 }}
-                    >
-                      {label}
-                    </Typography>
-                  ))}
-                </Box>
-                <Box
-                  sx={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(7, 1fr)",
-                    rowGap: view === "month" ? 1 : 0,
-                  }}
-                >
-                  {range.days.map((day) => (
-                    <DayCell
-                      key={dateKey(day)}
-                      day={day}
-                      selectedKey={selectedKey}
-                      todayKey={todayKey}
-                      month={view === "month" ? month : null}
-                      counts={counts}
-                      compact={view === "month"}
-                      onSelect={setSelected}
-                    />
-                  ))}
-                </Box>
-              </Box>
-
-              {error ? (
-                <Typography sx={{ color: "#B45309", fontSize: "0.85rem" }}>{error}</Typography>
-              ) : null}
-
-              <Box
-                sx={{
-                  bgcolor: "#fff",
-                  borderRadius: "20px",
-                  overflow: "hidden",
-                  boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
-                }}
-              >
+            {!ready ? (
+              <Typography sx={{ color: "#7B8494" }}>Loading…</Typography>
+            ) : (
+              <Stack spacing={2}>
                 <Stack
                   direction="row"
                   justifyContent="space-between"
-                  alignItems="center"
-                  sx={{ px: 2, py: 1.4, borderBottom: "1px solid #EEF1F5" }}
+                  alignItems="flex-start"
                 >
-                  <Typography sx={{ fontWeight: 800, color: NAVY }}>{dayHeading(selected, todayKey)}</Typography>
-                  <Typography sx={{ color: "#8B93A1", fontSize: "0.82rem" }}>
-                    {dayWalks.length} {dayWalks.length === 1 ? "walk" : "walks"}
-                  </Typography>
-                </Stack>
-                {dayWalks.length === 0 ? (
-                  <Typography sx={{ px: 2, py: 2.25, color: "#8B93A1" }}>
-                    No job walks on this day.
-                  </Typography>
-                ) : (
-                  dayWalks.map((walk, index) => (
-                    <Box
-                      key={walk.id}
-                      component={Link}
-                      href={walk.projectNumber ? `/job-walk/project/${walk.projectNumber}` : "/dashboard"}
+                  <Box>
+                    <Typography sx={{ color: "#8B93A1", fontSize: "0.82rem" }}>
+                      {formatHeaderDate(today)}
+                    </Typography>
+                    <Typography
                       sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 1.5,
-                        px: 2,
-                        py: 1.4,
-                        textDecoration: "none",
-                        color: "inherit",
-                        borderTop: index === 0 ? 0 : "1px solid #EEF1F5",
+                        fontWeight: 800,
+                        fontSize: "1.7rem",
+                        color: NAVY,
+                        lineHeight: 1.15,
                       }}
                     >
-                      <Box sx={{ width: 74, flexShrink: 0 }}>
-                        <Typography sx={{ fontWeight: 700, fontSize: "0.82rem", color: NAVY, lineHeight: 1.15, whiteSpace: "nowrap" }}>
-                          {formatWalkTime(walk.dateTime)}
-                        </Typography>
-                      </Box>
-                      <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography sx={{ fontWeight: 700, color: NAVY }} noWrap>
-                          {walk.name}
-                        </Typography>
-                        <Typography sx={{ color: "#8B93A1", fontSize: "0.8rem" }} noWrap>
-                          {walk.locationCustomer || walk.conductedBy || "Job walk"}
-                        </Typography>
-                      </Box>
+                      {greeting}
+                    </Typography>
+                  </Box>
+                  <Stack
+                    alignItems="flex-end"
+                    spacing={0.5}
+                    sx={{ mt: 0.5 }}
+                  >
+                    <Box
+                      sx={{
+                        px: 1.1,
+                        py: 0.45,
+                        borderRadius: 999,
+                        bgcolor: "#fff",
+                        boxShadow: "0 4px 14px rgba(27,36,48,0.06)",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 0.7,
+                      }}
+                    >
                       <Box
                         sx={{
-                          px: 1,
-                          py: 0.35,
-                          borderRadius: 999,
-                          bgcolor: walk.pending ? "#FFF1DE" : "#E8F1FF",
-                          color: walk.pending ? "#C47B12" : BLUE,
-                          fontSize: "0.72rem",
-                          fontWeight: 700,
-                          flexShrink: 0,
+                          width: 8,
+                          height: 8,
+                          borderRadius: "50%",
+                          bgcolor: syncedColor,
+                        }}
+                      />
+                      <Typography
+                        sx={{
+                          fontSize: "0.78rem",
+                          fontWeight: 600,
+                          color: NAVY,
                         }}
                       >
-                        {walk.pending ? "Pending" : "Done"}
-                      </Box>
-                      <ChevronRightIcon sx={{ color: "#C0C6D0", fontSize: 20 }} />
+                        {syncedLabel}
+                      </Typography>
                     </Box>
-                  ))
-                )}
-              </Box>
+                    <Button
+                      onClick={onSignOut}
+                      sx={{
+                        minHeight: 32,
+                        px: 0.5,
+                        py: 0,
+                        color: NAVY,
+                        fontWeight: 700,
+                        fontSize: "0.82rem",
+                        textTransform: "none",
+                      }}
+                    >
+                      Sign out
+                    </Button>
+                  </Stack>
+                </Stack>
 
-            </Stack>
-          )}
+                <Stack
+                  direction="row"
+                  spacing={1.25}
+                >
+                  <SummaryCard
+                    icon={<BoltOutlinedIcon sx={{ fontSize: 20 }} />}
+                    iconBg="#EEE8FF"
+                    iconColor="#6D5AE6"
+                    title="Job Walk"
+                    detail={`${counts[selectedKey] || 0} ${(counts[selectedKey] || 0) === 1 ? "walk" : "walks"}`}
+                  />
+                  <SummaryCard
+                    icon={<DashboardOutlinedIcon sx={{ fontSize: 20 }} />}
+                    iconBg="#FFF1DE"
+                    iconColor="#E08A1E"
+                    title="Dashboard"
+                    detail={
+                      peopleCount == null ? "Review" : `${peopleCount} people`
+                    }
+                  />
+                </Stack>
+
+                <Stack
+                  direction="row"
+                  spacing={1.25}
+                >
+                  <Button
+                    component={Link}
+                    href="/job-walk/new?fresh=1"
+                    startIcon={<AddIcon />}
+                    sx={{
+                      flex: 1,
+                      minHeight: 46,
+                      borderRadius: "14px",
+                      bgcolor: ORANGE,
+                      color: "#fff",
+                      fontWeight: 700,
+                      "&:hover": { bgcolor: "#DC7A16" },
+                    }}
+                  >
+                    New Job Walk
+                  </Button>
+                  <Button
+                    component={Link}
+                    href="/dashboard"
+                    startIcon={<AddIcon />}
+                    sx={{
+                      flex: 1,
+                      minHeight: 46,
+                      borderRadius: "14px",
+                      bgcolor: BLUE,
+                      color: "#fff",
+                      fontWeight: 700,
+                      "&:hover": { bgcolor: "#245CD1" },
+                    }}
+                  >
+                    Dashboard
+                  </Button>
+                </Stack>
+
+                <Stack
+                  direction="row"
+                  alignItems="center"
+                  justifyContent="space-between"
+                >
+                  <Stack
+                    direction="row"
+                    alignItems="center"
+                    spacing={0.25}
+                  >
+                    <IconButton
+                      aria-label="Previous"
+                      onClick={() => shiftPeriod(-1)}
+                      size="small"
+                    >
+                      <ChevronLeftIcon />
+                    </IconButton>
+                    <Typography
+                      sx={{
+                        fontWeight: 700,
+                        color: NAVY,
+                        minWidth: 132,
+                        textAlign: "center",
+                      }}
+                    >
+                      {formatMonthYear(selected)}
+                    </Typography>
+                    <IconButton
+                      aria-label="Next"
+                      onClick={() => shiftPeriod(1)}
+                      size="small"
+                    >
+                      <ChevronRightIcon />
+                    </IconButton>
+                  </Stack>
+                  <Box
+                    sx={{
+                      display: "flex",
+                      bgcolor: "#E7EBF1",
+                      borderRadius: 999,
+                      p: 0.35,
+                    }}
+                  >
+                    {["week", "month"].map((option) => (
+                      <Button
+                        key={option}
+                        onClick={() => setView(option)}
+                        sx={{
+                          minHeight: 30,
+                          px: 1.4,
+                          borderRadius: 999,
+                          fontSize: "0.78rem",
+                          fontWeight: 700,
+                          bgcolor: view === option ? NAVY : "transparent",
+                          color: view === option ? "#fff" : "#5C6675",
+                          "&:hover": {
+                            bgcolor:
+                              view === option ? NAVY : "rgba(27,36,48,0.06)",
+                          },
+                        }}
+                      >
+                        {option === "week" ? "Week" : "Month"}
+                      </Button>
+                    ))}
+                  </Box>
+                </Stack>
+
+                <Box>
+                  <Box
+                    sx={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(7, 1fr)",
+                      mb: 0.75,
+                    }}
+                  >
+                    {WEEKDAY_LABELS.map((label, index) => (
+                      <Typography
+                        key={`${label}-${index}`}
+                        sx={{
+                          textAlign: "center",
+                          color: "#9AA3B2",
+                          fontSize: "0.75rem",
+                          fontWeight: 700,
+                        }}
+                      >
+                        {label}
+                      </Typography>
+                    ))}
+                  </Box>
+                  <Box
+                    sx={{
+                      display: "grid",
+                      gridTemplateColumns: "repeat(7, 1fr)",
+                      rowGap: view === "month" ? 1 : 0,
+                    }}
+                  >
+                    {range.days.map((day) => (
+                      <DayCell
+                        key={dateKey(day)}
+                        day={day}
+                        selectedKey={selectedKey}
+                        todayKey={todayKey}
+                        month={view === "month" ? month : null}
+                        counts={counts}
+                        compact={view === "month"}
+                        onSelect={setSelected}
+                      />
+                    ))}
+                  </Box>
+                </Box>
+
+                {error ? (
+                  <Typography sx={{ color: "#B45309", fontSize: "0.85rem" }}>
+                    {error}
+                  </Typography>
+                ) : null}
+
+                <Box
+                  sx={{
+                    bgcolor: "#fff",
+                    borderRadius: "20px",
+                    overflow: "hidden",
+                    boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
+                  }}
+                >
+                  <Stack
+                    direction="row"
+                    justifyContent="space-between"
+                    alignItems="center"
+                    sx={{ px: 2, py: 1.4, borderBottom: "1px solid #EEF1F5" }}
+                  >
+                    <Typography sx={{ fontWeight: 800, color: NAVY }}>
+                      {dayHeading(selected, todayKey)}
+                    </Typography>
+                    <Typography sx={{ color: "#8B93A1", fontSize: "0.82rem" }}>
+                      {dayWalks.length}{" "}
+                      {dayWalks.length === 1 ? "walk" : "walks"}
+                    </Typography>
+                  </Stack>
+                  {dayWalks.length === 0 ? (
+                    <Typography sx={{ px: 2, py: 2.25, color: "#8B93A1" }}>
+                      No job walks on this day.
+                    </Typography>
+                  ) : (
+                    dayWalks.map((walk, index) => (
+                      <Box
+                        key={walk.id}
+                        component={Link}
+                        href={
+                          walk.projectNumber
+                            ? `/job-walk/DisplayProject?project=${walk.projectNumber}`
+                            : "/dashboard"
+                        }
+                        sx={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 1.5,
+                          px: 2,
+                          py: 1.4,
+                          textDecoration: "none",
+                          color: "inherit",
+                          borderTop: index === 0 ? 0 : "1px solid #EEF1F5",
+                        }}
+                      >
+                        <Box sx={{ width: 74, flexShrink: 0 }}>
+                          <Typography
+                            sx={{
+                              fontWeight: 700,
+                              fontSize: "0.82rem",
+                              color: NAVY,
+                              lineHeight: 1.15,
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {formatWalkTime(walk.dateTime)}
+                          </Typography>
+                        </Box>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                          <Typography
+                            sx={{ fontWeight: 700, color: NAVY }}
+                            noWrap
+                          >
+                            {walk.name}
+                          </Typography>
+                          <Typography
+                            sx={{ color: "#8B93A1", fontSize: "0.8rem" }}
+                            noWrap
+                          >
+                            {walk.locationCustomer ||
+                              walk.conductedBy ||
+                              "Job walk"}
+                          </Typography>
+                        </Box>
+                        <Box
+                          sx={{
+                            px: 1,
+                            py: 0.35,
+                            borderRadius: 999,
+                            bgcolor: walk.pending ? "#FFF1DE" : "#E8F1FF",
+                            color: walk.pending ? "#C47B12" : BLUE,
+                            fontSize: "0.72rem",
+                            fontWeight: 700,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {walk.pending ? "Pending" : "Done"}
+                        </Box>
+                        <ChevronRightIcon
+                          sx={{ color: "#C0C6D0", fontSize: 20 }}
+                        />
+                      </Box>
+                    ))
+                  )}
+                </Box>
+              </Stack>
+            )}
           </Box>
           <JobWalkSiteFooter />
         </Box>
       </Box>
 
-      <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+      <Menu
+        anchorEl={menuAnchor}
+        open={Boolean(menuAnchor)}
+        onClose={() => setMenuAnchor(null)}
+      >
         <MenuItem
           onClick={() => {
             setMenuAnchor(null);

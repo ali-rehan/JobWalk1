@@ -9,12 +9,29 @@ import {
   persistReducer,
   persistStore,
 } from "redux-persist";
-import storage from "redux-persist/lib/storage";
+import createWebStorage from "redux-persist/lib/storage/createWebStorage";
 import checkinReducer from "./checkinSlice";
+
+function createPersistStorage() {
+  if (typeof window === "undefined") {
+    return {
+      getItem() {
+        return Promise.resolve(null);
+      },
+      setItem(_key, _value) {
+        return Promise.resolve();
+      },
+      removeItem(_key) {
+        return Promise.resolve();
+      },
+    };
+  }
+  return createWebStorage("local");
+}
 
 const persistConfig = {
   key: "contractor-checkin",
-  storage,
+  storage: createPersistStorage(),
   whitelist: ["checkin"],
 };
 

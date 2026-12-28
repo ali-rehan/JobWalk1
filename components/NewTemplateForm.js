@@ -4,49 +4,12 @@ import Alert from "@mui/material/Alert";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
-import { NewPageId } from "@/lib/utils";
+import { buildTemplateFromInformation } from "@/lib/buildTemplateFromInformation";
 
 export default function NewTemplateForm({ formError, name, setName, information, setInformation, onSave }) {
-  const eachline = (multiLineString) => {
-    const linesArray = multiLineString.split(/\r?\n/);
-    return linesArray;
-  };
-
-  const CreateLines = (details) => {
-    const Lines = eachline(details);
-    const NewLines = Lines.map((each, ind) => ({
-      field1: each.trim(),
-      Documents: [],
-      PhotoService: [],
-      VariableInput: "",
-      Options: [
-        {
-          value: "Include",
-          label: "Include",
-        },
-        {
-          value: "Exclude",
-          label: "Exclude",
-        },
-        {
-          value: "N/A",
-          label: "N/A",
-        },
-      ],
-      SearchWords: "-",
-      key: `Survey::${NewPageId("Survey")}::${ind}`,
-    }));
-
-    return {
-      name,
-      information: details,
-      Lines: NewLines,
-    };
-  };
-
   function handleSubmit(event) {
     event.preventDefault();
-    onSave(CreateLines(information));
+    onSave(buildTemplateFromInformation(name, information));
   }
 
   return (

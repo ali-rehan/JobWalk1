@@ -7,14 +7,36 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import MobileMarkLocationPanel from "@/components/MobileMarkLocationPanel";
 import OnSiteShell, { ONSITE } from "@/components/OnSiteShell";
 import SurveyFormEachLine from "@/components/SurveyFormEachLine";
 import { useSignedInPerson } from "@/components/useSignedInPerson";
+import { shortId } from "@/lib/ids";
 import { loadDraft, loadSurvey, saveDraft, saveSurvey } from "@/lib/offlineDb";
 import { usePageDebug } from "@/lib/usePageDebug";
 import { useSurveyPhotoSync } from "@/lib/useSurveyPhotoSync";
 
 const DEFAULT_TYPICAL_FOR = "1";
+
+const EMPTY_LINE_OPTIONS = [
+  { value: "Include", label: "Include" },
+  { value: "Exclude", label: "Exclude" },
+  { value: "N/A", label: "N/A" },
+];
+
+function createEmptySurveyLine(index) {
+  return {
+    field1: "",
+    Documents: [],
+    PhotoService: [],
+    VariableInput: "",
+    PhotoNotes: "",
+    Options: EMPTY_LINE_OPTIONS.map((option) => ({ ...option })),
+    CheckValue: "",
+    SearchWords: "-",
+    key: shortId(`box-${index}-`),
+  };
+}
 
 function typicalForFromStorage(value) {
   const text = String(value ?? "").trim();
@@ -44,6 +66,8 @@ function SurveyFormPage() {
   const searchParams = useSearchParams();
   const querySurveyId = String(searchParams.get("surveyId") || "").trim();
   const queryProjectNumber = String(searchParams.get("project") || "").trim();
+  const queryTemplateId = String(searchParams.get("template") || "").trim();
+  const startFreshVisit = searchParams.get("fresh") === "1";
   const { person, ready, offline } = useSignedInPerson();
   const [draft, setDraft] = useState(null);
   const [surveyId, setSurveyId] = useState(querySurveyId);
@@ -161,6 +185,9 @@ function SurveyFormPage() {
     const id = String(surveyId || querySurveyId || "").trim();
     if (!projectNumber || !id) return;
     try {
+      const templateId = String(
+        draftRef.current?.templateId || queryTemplateId || "",
+      ).trim();
       let Datta = {
         surveyId: id,
         surveyName: surveyNameRef.current,
@@ -168,6 +195,7 @@ function SurveyFormPage() {
         equipmentTag: equipmentTagRef.current,
         typicalFor: typicalForForSave(typicalForRef.current),
         complete,
+        ...(templateId ? { templateId } : {}),
       };
 
       console.log("Each_update_2:", Datta);
@@ -252,7 +280,7 @@ function SurveyFormPage() {
         setEquipmentTag(saved.equipmentTag || "");
         setTypicalFor(typicalForFromStorage(saved.typicalFor));
       }
-      if (projectNumber) {
+      if (projectNumber && !startFreshVisit) {
         try {
           const savedResponse = await fetch(
             `/api/job-walk-projects/${encodeURIComponent(projectNumber)}/surveys/${encodeURIComponent(id)}`,
@@ -281,17 +309,46 @@ function SurveyFormPage() {
           /* fall through to the survey template */
         }
       }
-      if (reuseLines) {
+      if (reuseLines && !startFreshVisit) {
         setSurveyName((current) => current || saved.surveyName || "");
         setLines(reuseLines);
       }
 
+      const definitionId =
+        queryTemplateId ||
+        String(saved.templateId || "").trim() ||
+        (startFreshVisit ? "" : id);
+
+      if (startFreshVisit) {
+        if (reuseLines) {
+          setSurveyName((current) => current || saved.surveyName || "");
+          setLines(reuseLines);
+        } else if (definitionId) {
+          try {
+            const response = await fetch(
+              `/api/surveys/${encodeURIComponent(definitionId)}`,
+            );
+            const data = await response.json();
+            if (!cancelled && response.ok) {
+              setSurveyName(data.survey.name || saved.surveyName || "");
+              if (!reuseLines) setLines(cloneLines(data.survey.lines || []));
+            }
+          } catch {
+            /* draft is required for a fresh visit */
+          }
+        }
+        if (!cancelled) setLoading(false);
+        return;
+      }
+
       try {
-        const response = await fetch(`/api/surveys/${encodeURIComponent(id)}`);
+        const response = await fetch(
+          `/api/surveys/${encodeURIComponent(definitionId || id)}`,
+        );
         const data = await response.json();
         if (cancelled) return;
         if (!response.ok) {
-          const cached = await loadSurvey(person, id);
+          const cached = await loadSurvey(person, definitionId || id);
           if (cached) {
             setSurveyName(cached.name || saved.surveyName || "");
             if (!reuseLines) setLines(cloneLines(cached.lines || []));
@@ -305,7 +362,7 @@ function SurveyFormPage() {
         await saveSurvey(person, data.survey);
       } catch {
         if (cancelled) return;
-        const cached = await loadSurvey(person, id);
+        const cached = await loadSurvey(person, definitionId || id);
         if (cached) {
           setSurveyName(cached.name || saved.surveyName || "");
           if (!reuseLines) setLines(cloneLines(cached.lines || []));
@@ -320,7 +377,14 @@ function SurveyFormPage() {
     return () => {
       cancelled = true;
     };
-  }, [ready, person, querySurveyId, queryProjectNumber]);
+  }, [
+    ready,
+    person,
+    querySurveyId,
+    queryProjectNumber,
+    queryTemplateId,
+    startFreshVisit,
+  ]);
 
   useEffect(() => {
     if (!person || !draft || loading) return undefined;
@@ -379,6 +443,18 @@ function SurveyFormPage() {
     );
   }
 
+  function addBox() {
+    const current = linesRef.current;
+    const nextLines = cloneLines([
+      ...current,
+      createEmptySurveyLine(current.length + 1),
+    ]);
+    const qty = typicalForForSave(String(nextLines.length));
+    setTypicalFor(qty);
+    typicalForRef.current = qty;
+    updateLines(nextLines);
+  }
+
   return (
     <OnSiteShell
       backLabel="Job walk"
@@ -397,6 +473,12 @@ function SurveyFormPage() {
         </Alert>
       ) : null}
       {error ? <Alert severity="error">{error}</Alert> : null}
+      {!loading && !error && surveyId && !activeProjectNumber ? (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          This survey is not linked to a project. Go back to the job walk, complete
+          Details, tap Next, then open the survey again before saving photos.
+        </Alert>
+      ) : null}
       {!loading && !error ? (
         <Stack
           spacing={1.5}
@@ -424,6 +506,7 @@ function SurveyFormPage() {
             slotProps={{ htmlInput: { min: 0, inputMode: "numeric", step: 1 } }}
             sx={fieldSx}
           />
+          <MobileMarkLocationPanel />
         </Stack>
       ) : null}
       {!loading && !error && lines.length === 0 ? (
@@ -432,18 +515,38 @@ function SurveyFormPage() {
         </Typography>
       ) : null}
       <Stack spacing={1}>
-        {lines.map((line, index) => (
-          <SurveyFormEachLine
-            key={line.key || `${index}-${line.field1 || line}`}
-            index={index}
-            FormLine={line}
-            FormLines={lines}
-            NewFormLines={updateLines}
-            PickCheckBox={false}
-            projectNumber={String(draft?.projectNumber || queryProjectNumber || "")}
-            surveyId={surveyId}
-          />
-        ))}
+        {lines &&
+          lines.map((line, index) => (
+            <SurveyFormEachLine
+              key={line.key || `${index}-${line.field1 || line}`}
+              index={index}
+              FormLine={line}
+              FormLines={lines}
+              NewFormLines={updateLines}
+              PickCheckBox={false}
+              projectNumber={String(
+                draft?.projectNumber || queryProjectNumber || "",
+              )}
+              surveyId={surveyId}
+            />
+          ))}
+
+        <Button
+          variant="outlined"
+          onClick={addBox}
+          sx={{
+            flex: 1,
+            minHeight: 46,
+            borderRadius: "14px",
+            borderColor: ONSITE.NAVY,
+            color: ONSITE.NAVY,
+            fontWeight: 700,
+            boxShadow: "none",
+            "&:hover": { bgcolor: "#DC7A16", boxShadow: "none" },
+          }}
+        >
+          Add Box
+        </Button>
       </Stack>
       <Button
         variant="contained"
