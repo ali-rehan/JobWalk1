@@ -5,9 +5,6 @@ import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Typography from "@mui/material/Typography";
 const SITE_URL = "https://app.jobwalkapp.com/";
-const NAVY = "#1B2430";
-const BLUE = "#2F6FED";
-const MUTED = "#8B93A1";
 
 export default function JobWalkSiteFooter({ sx }) {
   return (
@@ -29,8 +26,8 @@ export default function JobWalkSiteFooter({ sx }) {
           alignItems: "center",
           justifyContent: "center",
           gap: 1.25,
-          color: NAVY,
-          "&:hover": { color: BLUE },
+          color: "text.primary",
+          "&:hover": { color: "primary.main" },
         }}
       >
         <Box
@@ -59,7 +56,7 @@ export default function JobWalkSiteFooter({ sx }) {
             sx={{
               fontSize: "0.72rem",
               fontWeight: 500,
-              color: MUTED,
+              color: "text.secondary",
               lineHeight: 1.3,
               mt: 0.25,
             }}

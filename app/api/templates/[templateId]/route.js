@@ -32,6 +32,7 @@ export async function PATCH(request, { params }) {
       name: body.name,
       information: body.information,
       Lines: body.Lines,
+      templateKind: body.templateKind,
     });
     return json({ template });
   } catch (error) {

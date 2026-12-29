@@ -7,12 +7,14 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import MobileMarkLocationPanel from "@/components/MobileMarkLocationPanel";
 import OnSiteShell, { ONSITE } from "@/components/OnSiteShell";
 import SurveyFormEachLine from "@/components/SurveyFormEachLine";
 import { useSignedInPerson } from "@/components/useSignedInPerson";
 import { shortId } from "@/lib/ids";
 import { loadDraft, loadSurvey, saveDraft, saveSurvey } from "@/lib/offlineDb";
+import { formCardSx, formFieldSx, outlineButtonSx } from "@/lib/onSiteFormSx";
 import { usePageDebug } from "@/lib/usePageDebug";
 import { useSurveyPhotoSync } from "@/lib/useSurveyPhotoSync";
 
@@ -62,6 +64,10 @@ function cloneLines(nextLines) {
 }
 
 function SurveyFormPage() {
+  const theme = useTheme();
+  const fieldSx = formFieldSx(theme);
+  const cardSx = { ...formCardSx(theme), mb: 1.5 };
+  const outlinedSx = outlineButtonSx(theme);
   const router = useRouter();
   const searchParams = useSearchParams();
   const querySurveyId = String(searchParams.get("surveyId") || "").trim();
@@ -131,13 +137,6 @@ function SurveyFormPage() {
       queryProjectNumber,
     ],
   );
-
-  const fieldSx = {
-    "& .MuiOutlinedInput-root": {
-      bgcolor: "#fff",
-      borderRadius: "14px",
-    },
-  };
 
   useEffect(() => {
     draftRef.current = draft;
@@ -280,6 +279,48 @@ function SurveyFormPage() {
         setEquipmentTag(saved.equipmentTag || "");
         setTypicalFor(typicalForFromStorage(saved.typicalFor));
       }
+
+      if (
+        !startFreshVisit &&
+        draftMatchesSurvey &&
+        reuseLines &&
+        reuseLines.length > 0
+      ) {
+        setSurveyName((current) => current || saved.surveyName || "");
+        setLines(reuseLines);
+        if (!cancelled) setLoading(false);
+        if (projectNumber && /^run_/.test(id)) {
+          (async () => {
+            try {
+              const savedResponse = await fetch(
+                `/api/job-walk-projects/${encodeURIComponent(projectNumber)}/surveys/${encodeURIComponent(id)}`,
+              );
+              const savedData = await savedResponse.json().catch(() => ({}));
+              if (savedResponse.ok && savedData.survey && !cancelled) {
+                if (
+                  Array.isArray(savedData.survey.lines) &&
+                  savedData.survey.lines.length > 0
+                ) {
+                  setLines(cloneLines(savedData.survey.lines));
+                }
+                if (!saved.equipmentTag && savedData.survey.equipmentTag) {
+                  setEquipmentTag(savedData.survey.equipmentTag);
+                }
+                if (!saved.typicalFor && savedData.survey.typicalFor) {
+                  setTypicalFor(
+                    typicalForFromStorage(savedData.survey.typicalFor),
+                  );
+                }
+              }
+            } catch {
+              /* draft already shown */
+            }
+          })();
+        }
+        return;
+      }
+
+      let projectSurveyRecord = null;
       if (projectNumber && !startFreshVisit) {
         try {
           const savedResponse = await fetch(
@@ -287,37 +328,78 @@ function SurveyFormPage() {
           );
           const savedData = await savedResponse.json().catch(() => ({}));
           if (savedResponse.ok && savedData.survey) {
-            if (
-              !reuseLines &&
-              Array.isArray(savedData.survey.lines) &&
-              savedData.survey.lines.length > 0
-            ) {
-              reuseLines = cloneLines(savedData.survey.lines);
-            }
-            setSurveyName(
-              savedData.survey.surveyName || saved.surveyName || "",
+            projectSurveyRecord = savedData.survey;
+          } else if (/^run_/.test(id)) {
+            setError(
+              "Could not load this saved survey from the project. Go back and tap Edit again.",
             );
-            if (
-              !draftMatchesSurvey ||
-              (!saved.equipmentTag && !saved.typicalFor)
-            ) {
-              setEquipmentTag(savedData.survey.equipmentTag || "");
-              setTypicalFor(typicalForFromStorage(savedData.survey.typicalFor));
-            }
+            if (!cancelled) setLoading(false);
+            return;
           }
         } catch {
-          /* fall through to the survey template */
+          if (/^run_/.test(id)) {
+            setError("Could not load this saved survey. Check your connection.");
+            if (!cancelled) setLoading(false);
+            return;
+          }
         }
-      }
-      if (reuseLines && !startFreshVisit) {
-        setSurveyName((current) => current || saved.surveyName || "");
-        setLines(reuseLines);
+      } else if (!startFreshVisit && /^run_/.test(id)) {
+        setError(
+          "This survey is missing its project link. Open it again from the job walk.",
+        );
+        if (!cancelled) setLoading(false);
+        return;
       }
 
       const definitionId =
         queryTemplateId ||
-        String(saved.templateId || "").trim() ||
-        (startFreshVisit ? "" : id);
+        String(projectSurveyRecord?.templateId || saved.templateId || "").trim() ||
+        (id.includes("JobWalkTemplate") ? id : "") ||
+        (startFreshVisit || /^run_/.test(id) ? "" : id);
+
+      if (!startFreshVisit && projectSurveyRecord) {
+        const serverLines = Array.isArray(projectSurveyRecord.lines)
+          ? projectSurveyRecord.lines
+          : [];
+        const mergedLines =
+          draftMatchesSurvey && reuseLines?.length ? reuseLines : serverLines;
+        const nextLines =
+          mergedLines.length > 0 ? cloneLines(mergedLines) : reuseLines;
+        if (nextLines?.length) {
+          setLines(nextLines);
+        } else if (definitionId) {
+          try {
+            const response = await fetch(
+              `/api/surveys/${encodeURIComponent(definitionId)}`,
+            );
+            const data = await response.json();
+            if (!cancelled && response.ok) {
+              setLines(cloneLines(data.survey.lines || []));
+            }
+          } catch {
+            /* empty lines are still editable */
+          }
+        }
+        setSurveyName(
+          projectSurveyRecord.surveyName ||
+            saved.surveyName ||
+            surveyNameRef.current ||
+            "",
+        );
+        if (!draftMatchesSurvey || !saved.equipmentTag) {
+          setEquipmentTag(projectSurveyRecord.equipmentTag || "");
+          setTypicalFor(typicalForFromStorage(projectSurveyRecord.typicalFor));
+        }
+        if (!cancelled) setLoading(false);
+        return;
+      }
+
+      if (reuseLines && !startFreshVisit) {
+        setSurveyName((current) => current || saved.surveyName || "");
+        setLines(reuseLines);
+        if (!cancelled) setLoading(false);
+        return;
+      }
 
       if (startFreshVisit) {
         if (reuseLines) {
@@ -341,20 +423,39 @@ function SurveyFormPage() {
         return;
       }
 
+      const templateLookupId = definitionId || (/^run_/.test(id) ? "" : id);
+      if (!templateLookupId) {
+        if (!cancelled) {
+          setError(
+            projectNumber
+              ? "Could not load this survey."
+              : "Open this survey from a job walk project.",
+          );
+          setLoading(false);
+        }
+        return;
+      }
+
       try {
         const response = await fetch(
-          `/api/surveys/${encodeURIComponent(definitionId || id)}`,
+          `/api/surveys/${encodeURIComponent(templateLookupId)}`,
         );
         const data = await response.json();
         if (cancelled) return;
         if (!response.ok) {
-          const cached = await loadSurvey(person, definitionId || id);
+          if (reuseLines?.length) {
+            if (!cancelled) setLoading(false);
+            return;
+          }
+          const cached = await loadSurvey(person, templateLookupId);
           if (cached) {
             setSurveyName(cached.name || saved.surveyName || "");
             if (!reuseLines) setLines(cloneLines(cached.lines || []));
+            if (!cancelled) setLoading(false);
             return;
           }
           setError(data.error || "Could not load this survey.");
+          if (!cancelled) setLoading(false);
           return;
         }
         setSurveyName(data.survey.name || saved.surveyName || "");
@@ -362,11 +463,12 @@ function SurveyFormPage() {
         await saveSurvey(person, data.survey);
       } catch {
         if (cancelled) return;
-        const cached = await loadSurvey(person, definitionId || id);
+        const cached = await loadSurvey(person, templateLookupId);
         if (cached) {
           setSurveyName(cached.name || saved.surveyName || "");
           if (!reuseLines) setLines(cloneLines(cached.lines || []));
           setError("");
+          if (!cancelled) setLoading(false);
           return;
         }
         if (!reuseLines) setError("Network error. Try again.");
@@ -462,7 +564,7 @@ function SurveyFormPage() {
       onBack={goBack}
     >
       {!ready || loading ? (
-        <Typography sx={{ color: ONSITE.MUTED }}>Loading survey…</Typography>
+        <Typography sx={{ color: "text.secondary" }}>Loading survey…</Typography>
       ) : null}
       {offline ? (
         <Alert
@@ -480,16 +582,7 @@ function SurveyFormPage() {
         </Alert>
       ) : null}
       {!loading && !error ? (
-        <Stack
-          spacing={1.5}
-          sx={{
-            bgcolor: "#fff",
-            borderRadius: "20px",
-            p: 2,
-            mb: 1.5,
-            boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
-          }}
-        >
+        <Stack spacing={1.5} sx={cardSx}>
           <TextField
             label="Equipment tag"
             value={equipmentTag}
@@ -510,7 +603,7 @@ function SurveyFormPage() {
         </Stack>
       ) : null}
       {!loading && !error && lines.length === 0 ? (
-        <Typography sx={{ color: ONSITE.MUTED }}>
+        <Typography sx={{ color: "text.secondary" }}>
           This survey has no information lines.
         </Typography>
       ) : null}
@@ -535,14 +628,12 @@ function SurveyFormPage() {
           variant="outlined"
           onClick={addBox}
           sx={{
+            ...outlinedSx,
             flex: 1,
             minHeight: 46,
-            borderRadius: "14px",
-            borderColor: ONSITE.NAVY,
-            color: ONSITE.NAVY,
             fontWeight: 700,
             boxShadow: "none",
-            "&:hover": { bgcolor: "#DC7A16", boxShadow: "none" },
+            "&:hover": { bgcolor: "action.hover", boxShadow: "none" },
           }}
         >
           Add Box

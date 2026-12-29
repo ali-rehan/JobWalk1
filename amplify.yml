@@ -1,0 +1,19 @@
+version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm ci --cache .npm --prefer-offline
+    build:
+      commands:
+        - env | grep -e BEDROCK_MODEL_ID -e DYNAMODB_INDEX2_NAME -e DYNAMODB_INDEX3_NAME -e DYNAMODB_TABLE -e GOOGLE_MAPS_API_KEY -e S3_BUCKET -e SES_FROM_EMAIL -e SMS_PROVIDER -e TWILIO_ACCOUNT_SID -e TWILIO_AUTH_TOKEN -e TWILIO_FROM_NUMBER -e WEBSITE_URL >> .env.local
+        - env | grep -e NEXT_PUBLIC_ >> .env.local
+        - npm run build
+  artifacts:
+    baseDirectory: .next
+    files:
+      - "**/*"
+  cache:
+    paths:
+      - .next/cache/**/*
+      - .npm/**/*

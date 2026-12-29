@@ -21,6 +21,7 @@ export async function POST(request) {
       name: body.name,
       information: body.information,
       Lines: body.Lines,
+      templateKind: body.templateKind,
     });
     return json({ template });
   } catch (error) {

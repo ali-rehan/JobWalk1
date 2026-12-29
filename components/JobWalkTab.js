@@ -19,7 +19,8 @@ import Typography from "@mui/material/Typography";
 import CardHeader from "@mui/material/CardHeader";
 import { listPendingJobWalks } from "@/lib/offlineDb";
 import ActionDrawer from "@/components/ActionDrawer";
-import { NewJobWalkForm } from "@/app/job-walk/new/NewJobWalkForm";
+//import { NewJobWalkForm } from "@/app/job-walk/new/NewJobWalkForm";
+import  NewJobWalkForm  from "@/app/job-walk/DisplayProject/page.js";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import IconButton from "@mui/material/IconButton";
 
@@ -148,6 +149,7 @@ export default function JobWalkTab() {
       return words.every((word) => haystack.includes(word));
     });
   }, [walks, search]);
+
 
   return (
     <Stack spacing={2}>

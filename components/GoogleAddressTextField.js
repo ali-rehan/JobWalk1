@@ -5,6 +5,7 @@ import Box from "@mui/material/Box";
 import FormHelperText from "@mui/material/FormHelperText";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import { importGoogleMapsLibrary, loadGoogleMapsJavaScript } from "@/lib/googleMapsBrowser";
 import { useResolvedGoogleMapsApiKey } from "@/lib/useGoogleMapsApiKey";
 
@@ -25,6 +26,8 @@ export default function GoogleAddressTextField({
   sx,
   ...textFieldProps
 }) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
   const { apiKey, resolved: keyResolved } = useResolvedGoogleMapsApiKey();
   const hostRef = useRef(null);
   const widgetRef = useRef(null);
@@ -125,7 +128,13 @@ export default function GoogleAddressTextField({
       <Typography
         component="label"
         variant="body2"
-        sx={{ display: "block", color: "#8B93A1", fontSize: "0.75rem", mb: 0.5, ml: 1.75 }}
+        sx={{
+          display: "block",
+          color: "text.secondary",
+          fontSize: "0.75rem",
+          mb: 0.5,
+          ml: 1.75,
+        }}
       >
         {label}
       </Typography>
@@ -137,13 +146,15 @@ export default function GoogleAddressTextField({
           minHeight: 56,
           display: "flex",
           alignItems: "center",
-          border: "1px solid #E0E5EC",
+          border: 1,
+          borderColor: "divider",
           borderRadius: "14px",
-          bgcolor: "#fff",
+          bgcolor: isDark ? theme.palette.background.default : "#fff",
+          colorScheme: isDark ? "dark" : "light",
           px: 0.5,
           "&:focus-within": {
-            borderColor: "#245CD1",
-            boxShadow: "0 0 0 1px #245CD1",
+            borderColor: "primary.main",
+            boxShadow: (t) => `0 0 0 1px ${t.palette.primary.main}`,
           },
         }}
       />

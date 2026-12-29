@@ -8,6 +8,7 @@ import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import { ONSITE } from "@/components/OnSiteShell";
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 
@@ -30,6 +31,8 @@ export default function SurveyVisitCard({
   onEdit,
   onShare,
 }) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
   const colors = BADGE[badge] || BADGE.Survey;
   const [menuAnchor, setMenuAnchor] = useState(null);
   const editSurvey = onEdit || onClick;
@@ -53,7 +56,7 @@ export default function SurveyVisitCard({
       onClick={editSurvey}
       sx={{
         width: "100%",
-        bgcolor: "#fff",
+        bgcolor: isDark ? theme.palette.background.default : "#fff",
         borderRadius: "18px",
         px: 1.75,
         py: 1.4,
@@ -62,7 +65,9 @@ export default function SurveyVisitCard({
         gap: 1.25,
         textAlign: "left",
         cursor: "pointer",
-        boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
+        boxShadow: isDark ? "none" : "0 8px 24px rgba(27,36,48,0.06)",
+        border: isDark ? 1 : 0,
+        borderColor: "divider",
       }}
     >
       {selectable ? (
@@ -75,16 +80,23 @@ export default function SurveyVisitCard({
         />
       ) : leading ? (
         <Box sx={{ width: 52, flexShrink: 0 }}>
-          <Typography sx={{ fontWeight: 700, fontSize: "0.82rem", color: ONSITE.NAVY, lineHeight: 1.15 }}>
+          <Typography
+            sx={{
+              fontWeight: 700,
+              fontSize: "0.82rem",
+              color: "text.primary",
+              lineHeight: 1.15,
+            }}
+          >
             {leading}
           </Typography>
         </Box>
       ) : null}
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Typography sx={{ fontWeight: 700, color: ONSITE.NAVY }} noWrap>
+        <Typography sx={{ fontWeight: 700, color: "text.primary" }} noWrap>
           {title}
         </Typography>
-        <Typography sx={{ color: ONSITE.MUTED, fontSize: "0.8rem" }} noWrap>
+        <Typography sx={{ color: "text.secondary", fontSize: "0.8rem" }} noWrap>
           {subtitle}
         </Typography>
       </Box>
@@ -106,7 +118,7 @@ export default function SurveyVisitCard({
         aria-label={`More options for ${title}`}
         onClick={openMenu}
         size="small"
-        sx={{ color: "#8B93A1", mr: -0.75 }}
+        sx={{ color: "text.secondary", mr: -0.75 }}
       >
         <MoreVertIcon sx={{ fontSize: 22 }} />
       </IconButton>

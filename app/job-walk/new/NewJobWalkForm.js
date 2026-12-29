@@ -15,6 +15,8 @@ import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
+import { formCardSx, formFieldSx, outlineButtonSx } from "@/lib/onSiteFormSx";
 import ActionDrawer from "@/components/ActionDrawer";
 import ClipboardCopy from "@/components/ClipboardCopy";
 import GoogleAddressTextField from "@/components/GoogleAddressTextField";
@@ -49,14 +51,11 @@ import { usePageDebug } from "@/lib/usePageDebug";
 const filterCustomers = createFilterOptions();
 const steps = ["Details", "Survey", "Share"];
 
-const fieldSx = {
-  "& .MuiOutlinedInput-root": {
-    bgcolor: "#fff",
-    borderRadius: "14px",
-  },
-};
-
 export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) {
+  const theme = useTheme();
+  const fieldSx = formFieldSx(theme);
+  const cardSx = formCardSx(theme);
+  const outlinedSx = outlineButtonSx(theme);
   const router = useRouter();
   const searchParams = useSearchParams();
   const existingProjectNumber = String(
@@ -706,34 +705,59 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       if (surveyId) {
         await saveCurrentProjectSurvey(false);
       }
+      nextTemplateId = surveyKey;
       nextLines = await loadBlankTemplateLines(surveyKey);
     } else {
       if (activeProjectNumber && surveyId && surveyId !== surveyKey) {
         await saveCurrentProjectSurvey(false);
       }
       nextLines = surveyKey === surveyId ? lines : [];
-      if ((!nextLines || nextLines.length === 0) && activeProjectNumber) {
+      let savedProjectSurvey = saved;
+      if (activeProjectNumber) {
         try {
           const response = await fetch(
             `/api/job-walk-projects/${encodeURIComponent(activeProjectNumber)}/surveys/${encodeURIComponent(surveyKey)}`,
           );
           const data = await response.json().catch(() => ({}));
-          if (
-            response.ok &&
-            Array.isArray(data.survey?.lines) &&
-            data.survey.lines.length > 0
-          ) {
-            nextLines = data.survey.lines;
+          if (response.ok && data.survey) {
+            savedProjectSurvey = data.survey;
+            if (
+              Array.isArray(data.survey.lines) &&
+              data.survey.lines.length > 0
+            ) {
+              nextLines = data.survey.lines;
+            }
             nextName = data.survey.surveyName || nextName;
+          } else if (/^run_/.test(surveyKey)) {
+            setError(
+              data.error ||
+                "Could not open this saved survey. Refresh the page and try again.",
+            );
+            return;
           }
         } catch {
-          /* fall through */
+          if (/^run_/.test(surveyKey)) {
+            setError("Could not open this saved survey. Check your connection.");
+            return;
+          }
         }
+      } else if (/^run_/.test(surveyKey)) {
+        setError("Save the project before opening this survey.");
+        return;
+      }
+      nextTemplateId = String(
+        savedProjectSurvey?.templateId || saved?.templateId || "",
+      ).trim();
+      if (!nextTemplateId && surveyKey.includes("JobWalkTemplate")) {
+        nextTemplateId = surveyKey;
       }
       if (!nextLines || nextLines.length === 0) {
-        nextLines = await loadBlankTemplateLines(surveyKey);
+        if (nextTemplateId) {
+          nextLines = await loadBlankTemplateLines(nextTemplateId);
+        } else if (!surveyKey.startsWith("run_")) {
+          nextLines = await loadBlankTemplateLines(surveyKey);
+        }
       }
-      nextTemplateId = String(saved?.templateId || surveyKey).trim();
     }
 
     try {
@@ -744,7 +768,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             surveyId: instanceId,
-            templateId: nextTemplateId || surveyKey,
+            ...(nextTemplateId ? { templateId: nextTemplateId } : {}),
             surveyName: nextName,
             lines: nextLines,
             equipmentTag: fresh ? "" : undefined,
@@ -776,7 +800,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
         customerName,
         address,
         surveyId: instanceId,
-        templateId: nextTemplateId || surveyKey,
+        ...(nextTemplateId ? { templateId: nextTemplateId } : {}),
         surveyName: nextName,
         lines: nextLines,
         equipmentTag: fresh ? "" : undefined,
@@ -787,11 +811,13 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       });
     }
     const projectQuery = `&project=${encodeURIComponent(activeProjectNumber)}`;
-    const freshQuery = fresh
-      ? `&fresh=1&template=${encodeURIComponent(surveyKey)}`
+    const templateForUrl = nextTemplateId || (fresh ? surveyKey : "");
+    const templateQuery = templateForUrl
+      ? `&template=${encodeURIComponent(templateForUrl)}`
       : "";
+    const freshQuery = fresh ? "&fresh=1" : "";
     router.push(
-      `/job-walk/survey?surveyId=${encodeURIComponent(instanceId)}${projectQuery}${freshQuery}`,
+      `/job-walk/survey?surveyId=${encodeURIComponent(instanceId)}${projectQuery}${freshQuery}${templateQuery}`,
     );
   }
 
@@ -1131,7 +1157,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       onBack={() => router.push("/home")}
     >
       {!ready ? (
-        <Typography sx={{ color: ONSITE.MUTED }}>Loading…</Typography>
+        <Typography sx={{ color: "text.secondary" }}>Loading…</Typography>
       ) : null}
       {ready && !companyId ? (
         <Alert severity="warning">
@@ -1141,20 +1167,20 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       {ready && companyId ? (
         <Stack spacing={2}>
           <Box>
-            <Typography sx={{ color: ONSITE.MUTED, fontSize: "0.82rem" }}>
+            <Typography sx={{ color: "text.secondary", fontSize: "0.82rem" }}>
               {steps[step]} · Step {step + 1} of 3
             </Typography>
             <Typography
               sx={{
                 fontWeight: 800,
                 fontSize: "1.55rem",
-                color: ONSITE.NAVY,
+                color: "text.primary",
                 lineHeight: 1.2,
               }}
             >
               {name.trim() || "New Job Walk"}
             </Typography>
-            <Typography sx={{ color: ONSITE.MUTED, mt: 0.4 }}>
+            <Typography sx={{ color: "text.secondary", mt: 0.4 }}>
               {[customerName, address].filter(Boolean).join(" · ") ||
                 "Add the customer and site details."}
             </Typography>
@@ -1171,15 +1197,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
           {notice ? <Alert severity="success">{notice}</Alert> : null}
 
           {step === 0 ? (
-            <Stack
-              spacing={1.5}
-              sx={{
-                bgcolor: "#fff",
-                borderRadius: "20px",
-                p: 2,
-                boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
-              }}
-            >
+            <Stack spacing={1.5} sx={cardSx}>
               <TextField
                 label="Job Walk name"
                 value={name}
@@ -1260,15 +1278,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
 
           {step === 1 ? (
             <Stack spacing={1.25}>
-              <Stack
-                spacing={1.5}
-                sx={{
-                  bgcolor: "#fff",
-                  borderRadius: "20px",
-                  p: 2,
-                  boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
-                }}
-              >
+              <Stack spacing={1.5} sx={cardSx}>
                 {listError ? <Alert severity="error">{listError}</Alert> : null}
                 <TextField
                   select
@@ -1313,17 +1323,17 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
                   sx={{
                     fontWeight: 800,
                     fontSize: "1.15rem",
-                    color: ONSITE.NAVY,
+                    color: "text.primary",
                   }}
                 >
                   Surveys
                 </Typography>
-                <Typography sx={{ color: ONSITE.MUTED, fontSize: "0.82rem" }}>
+                <Typography sx={{ color: "text.secondary", fontSize: "0.82rem" }}>
                   {projectSurveys.length} saved
                 </Typography>
               </Stack>
               {projectSurveys.length === 0 ? (
-                <Typography sx={{ color: ONSITE.MUTED, px: 0.25 }}>
+                <Typography sx={{ color: "text.secondary", px: 0.25 }}>
                   Completed surveys for this project will show here.
                 </Typography>
               ) : (
@@ -1347,16 +1357,8 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
           ) : null}
 
           {step === 2 ? (
-            <Stack
-              spacing={1.5}
-              sx={{
-                bgcolor: "#fff",
-                borderRadius: "20px",
-                p: 2,
-                boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
-              }}
-            >
-              <Typography sx={{ color: ONSITE.MUTED }}>
+            <Stack spacing={1.5} sx={cardSx}>
+              <Typography sx={{ color: "text.secondary" }}>
                 {surveyName
                   ? `Survey: ${surveyName}`
                   : "Choose a survey before sharing."}
@@ -1365,7 +1367,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
                   : ""}
               </Typography>
               {conductedBy ? (
-                <Typography sx={{ color: ONSITE.NAVY, fontWeight: 700 }}>
+                <Typography sx={{ color: "text.primary", fontWeight: 700 }}>
                   {conductedBy}
                 </Typography>
               ) : null}
@@ -1385,11 +1387,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
                 variant="outlined"
                 disabled={saving || saved || !surveyId}
                 onClick={() => share("full")}
-                sx={{
-                  borderRadius: "14px",
-                  borderColor: ONSITE.NAVY,
-                  color: ONSITE.NAVY,
-                }}
+                sx={outlinedSx}
               >
                 Share full survey
               </Button>
@@ -1398,7 +1396,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
                   component={Link}
                   href={`/job-walk/project/${projectNumber}`}
                   variant="text"
-                  sx={{ color: ONSITE.BLUE }}
+                  sx={{ color: "primary.main" }}
                 >
                   Open project {projectNumber}
                 </Button>
@@ -1416,11 +1414,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
                   variant="outlined"
                   onClick={() => setStep((current) => current - 1)}
                   fullWidth
-                  sx={{
-                    borderRadius: "14px",
-                    borderColor: ONSITE.NAVY,
-                    color: ONSITE.NAVY,
-                  }}
+                  sx={outlinedSx}
                 >
                   Back
                 </Button>
@@ -1474,11 +1468,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
               onClick={() => setStep(1)}
               disabled={saving}
               fullWidth
-              sx={{
-                borderRadius: "14px",
-                borderColor: ONSITE.NAVY,
-                color: ONSITE.NAVY,
-              }}
+              sx={outlinedSx}
             >
               Back
             </Button>

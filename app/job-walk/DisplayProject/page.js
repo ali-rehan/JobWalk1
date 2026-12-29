@@ -14,6 +14,7 @@ import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import ActionDrawer from "@/components/ActionDrawer";
 import ClipboardCopy from "@/components/ClipboardCopy";
 import GoogleAddressTextField from "@/components/GoogleAddressTextField";
@@ -38,18 +39,16 @@ import {
 } from "@/lib/offlineDb";
 import { shareTitleForGroup } from "@/lib/jobWalkSubGroupDisplay";
 import { surveyCardSubtitle, surveyDisplayTitle } from "@/lib/surveyDisplay";
+import { formCardSx, formFieldSx, outlineButtonSx } from "@/lib/onSiteFormSx";
 import { usePageDebug } from "@/lib/usePageDebug";
 const filterCustomers = createFilterOptions();
 const steps = ["Details", "Survey", "Share"];
 
-const fieldSx = {
-  "& .MuiOutlinedInput-root": {
-    bgcolor: "#fff",
-    borderRadius: "14px",
-  },
-};
-
 export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) {
+  const theme = useTheme();
+  const fieldSx = formFieldSx(theme);
+  const cardSx = formCardSx(theme);
+  const outlinedSx = outlineButtonSx(theme);
   const router = useRouter();
   const searchParams = useSearchParams();
   const existingProjectNumber = String(
@@ -566,27 +565,45 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
   }
 
   async function openSurvey(id) {
-    const match = surveys.find((survey) => survey.id === id);
-    const saved = projectSurveys.find((survey) => survey.surveyId === id);
-    const nextName = match?.name || saved?.surveyName || surveyName || "";
-    let nextLines = id === surveyId ? lines : [];
-    if (projectNumber && surveyId && surveyId !== id) {
+    const surveyKey = String(id || "").trim();
+    if (!surveyKey) return;
+    const match = surveys.find((survey) => survey.id === surveyKey);
+    const saved = projectSurveys.find((survey) => survey.surveyId === surveyKey);
+    let nextName = match?.name || saved?.surveyName || surveyName || "";
+    let nextLines = surveyKey === surveyId ? lines : [];
+    let nextTemplateId = String(saved?.templateId || "").trim();
+    if (projectNumber && surveyId && surveyId !== surveyKey) {
       await saveCurrentProjectSurvey(false);
     }
-    if ((!nextLines || nextLines.length === 0) && projectNumber) {
+    if (projectNumber) {
       try {
         const response = await fetch(
-          `/api/job-walk-projects/${encodeURIComponent(projectNumber)}/surveys/${encodeURIComponent(id)}`,
+          `/api/job-walk-projects/${encodeURIComponent(projectNumber)}/surveys/${encodeURIComponent(surveyKey)}`,
         );
         const data = await response.json().catch(() => ({}));
-        if (response.ok && Array.isArray(data.survey?.lines) && data.survey.lines.length > 0) {
-          nextLines = data.survey.lines;
+        if (response.ok && data.survey) {
+          if (Array.isArray(data.survey.lines) && data.survey.lines.length > 0) {
+            nextLines = data.survey.lines;
+          }
+          nextName = data.survey.surveyName || nextName;
+          nextTemplateId =
+            String(data.survey.templateId || "").trim() ||
+            (surveyKey.includes("JobWalkTemplate") ? surveyKey : nextTemplateId);
+        } else if (/^run_/.test(surveyKey)) {
+          setError(
+            data.error ||
+              "Could not open this saved survey. Refresh the page and try again.",
+          );
+          return;
         }
       } catch {
-        /* open the blank survey template if the saved answers cannot be loaded */
+        if (/^run_/.test(surveyKey)) {
+          setError("Could not load this saved survey.");
+          return;
+        }
       }
     }
-    setSurveyId(id);
+    setSurveyId(surveyKey);
     setSurveyName(nextName);
     setLines(nextLines);
     if (person) {
@@ -594,7 +611,8 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
         name,
         customerName,
         address,
-        surveyId: id,
+        surveyId: surveyKey,
+        ...(nextTemplateId ? { templateId: nextTemplateId } : {}),
         surveyName: nextName,
         lines: nextLines,
         step: 1,
@@ -602,8 +620,15 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
         clientProjectId,
       });
     }
-    const projectQuery = projectNumber ? `&project=${encodeURIComponent(projectNumber)}` : "";
-    router.push(`/job-walk/survey?surveyId=${encodeURIComponent(id)}${projectQuery}`);
+    const projectQuery = projectNumber
+      ? `&project=${encodeURIComponent(projectNumber)}`
+      : "";
+    const templateQuery = nextTemplateId
+      ? `&template=${encodeURIComponent(nextTemplateId)}`
+      : "";
+    router.push(
+      `/job-walk/survey?surveyId=${encodeURIComponent(surveyKey)}${projectQuery}${templateQuery}`,
+    );
   }
 
   function shareSavedSurvey(survey) {
@@ -889,7 +914,7 @@ console.log("step",step, "creatingProject", creatingProject);
 
   return (
     <OnSiteShell hideHeader>
-      {!ready ? <Typography sx={{ color: ONSITE.MUTED }}>Loading…</Typography> : null}
+      {!ready ? <Typography sx={{ color: "text.secondary" }}>Loading…</Typography> : null}
       {ready && !companyId ? (
         <Alert severity="warning">This account is not linked to a company.</Alert>
       ) : null}
@@ -899,10 +924,10 @@ console.log("step",step, "creatingProject", creatingProject);
             {/* <Typography sx={{ color: ONSITE.MUTED, fontSize: "0.82rem" }}>
               {steps[step]} · Step {step + 1} of 3
             </Typography> */}
-            <Typography sx={{ fontWeight: 800, fontSize: "1.55rem", color: ONSITE.NAVY, lineHeight: 1.2 }}>
+            <Typography sx={{ fontWeight: 800, fontSize: "1.55rem", color: "text.primary", lineHeight: 1.2 }}>
               {name.trim() || "New Job Walk"}
             </Typography>
-            <Typography sx={{ color: ONSITE.MUTED, mt: 0.4 }}>
+            <Typography sx={{ color: "text.secondary", mt: 0.4 }}>
               {[customerName, address].filter(Boolean).join(" · ") || "Add the customer and site details."}
             </Typography>
           </Box>
@@ -978,15 +1003,15 @@ console.log("step",step, "creatingProject", creatingProject);
             <Stack spacing={1.25}>
               {listError ? <Alert severity="error">{listError}</Alert> : null}
               <Stack direction="row" alignItems="baseline" justifyContent="space-between" sx={{ px: 0.25, pt: 0.5 }}>
-                <Typography sx={{ fontWeight: 800, fontSize: "1.15rem", color: ONSITE.NAVY }}>
+                <Typography sx={{ fontWeight: 800, fontSize: "1.15rem", color: "text.primary" }}>
                   Surveys
                 </Typography>
-                <Typography sx={{ color: ONSITE.MUTED, fontSize: "0.82rem" }}>
+                <Typography sx={{ color: "text.secondary", fontSize: "0.82rem" }}>
                   {projectSurveys.length} saved
                 </Typography>
               </Stack>
               {projectSurveys.length === 0 ? (
-                <Typography sx={{ color: ONSITE.MUTED, px: 0.25 }}>
+                <Typography sx={{ color: "text.secondary", px: 0.25 }}>
                   Completed surveys for this project will show here.
                 </Typography>
               ) : (
@@ -1008,13 +1033,13 @@ console.log("step",step, "creatingProject", creatingProject);
           ) : null}
 
           {step === 2 ? (
-            <Stack spacing={1.5} sx={{ bgcolor: "#fff", borderRadius: "20px", p: 2, boxShadow: "0 8px 24px rgba(27,36,48,0.06)" }}>
-              <Typography sx={{ color: ONSITE.MUTED }}>
+            <Stack spacing={1.5} sx={cardSx}>
+              <Typography sx={{ color: "text.secondary" }}>
                 {surveyName ? `Survey: ${surveyName}` : "Choose a survey before sharing."}
                 {selectedCount > 0 ? ` ${selectedCount} line${selectedCount === 1 ? "" : "s"} selected.` : ""}
               </Typography>
               {conductedBy ? (
-                <Typography sx={{ color: ONSITE.NAVY, fontWeight: 700 }}>{conductedBy}</Typography>
+                <Typography sx={{ color: "text.primary", fontWeight: 700 }}>{conductedBy}</Typography>
               ) : null}
               <Button
                 variant="contained"
@@ -1028,12 +1053,17 @@ console.log("step",step, "creatingProject", creatingProject);
                 variant="outlined"
                 disabled={saving || saved || !surveyId}
                 onClick={() => share("full")}
-                sx={{ borderRadius: "14px", borderColor: ONSITE.NAVY, color: ONSITE.NAVY }}
+                sx={outlinedSx}
               >
                 Share full survey
               </Button>
               {saved && projectNumber ? (
-                <Button component={Link} href={`/job-walk/project/${projectNumber}`} variant="text" sx={{ color: ONSITE.BLUE }}>
+                <Button
+                  component={Link}
+                  href={`/job-walk/project/${projectNumber}`}
+                  variant="text"
+                  sx={{ color: "primary.main" }}
+                >
                   Open project {projectNumber}
                 </Button>
               ) : null}
@@ -1097,7 +1127,7 @@ console.log("step",step, "creatingProject", creatingProject);
               onClick={() => setStep(1)}
               disabled={saving}
               fullWidth
-              sx={{ borderRadius: "14px", borderColor: ONSITE.NAVY, color: ONSITE.NAVY }}
+              sx={outlinedSx}
             >
               Back
             </Button>

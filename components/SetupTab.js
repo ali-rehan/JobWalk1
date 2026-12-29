@@ -20,7 +20,7 @@ import Typography from "@mui/material/Typography";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import ActionDrawer from "@/components/ActionDrawer";
 import SurveyFormEachLine from "@/components/SurveyFormEachLine";
-import NewTemplateForm from "@/components/NewTemplateForm";
+import NewTemplateForm, { TEMPLATE_KIND_OPTIONS } from "@/components/NewTemplateForm";
 
 function noopUpdateLines(lines) {
   return lines;
@@ -62,6 +62,7 @@ export default function SetupTab() {
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [name, setName] = useState("");
   const [information, setInformation] = useState("");
+  const [templateKind, setTemplateKind] = useState(TEMPLATE_KIND_OPTIONS[0].value);
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -100,6 +101,7 @@ export default function SetupTab() {
   function openCreateDrawer() {
     setName("");
     setInformation("");
+    setTemplateKind(TEMPLATE_KIND_OPTIONS[0].value);
     setFormError("");
     setActiveTemplate(null);
     setDrawer("create");
@@ -123,6 +125,9 @@ export default function SetupTab() {
     if (!activeTemplate) return;
     setName(activeTemplate.name || "");
     setInformation(activeTemplate.information || "");
+    setTemplateKind(
+      activeTemplate.templateKind || TEMPLATE_KIND_OPTIONS[0].value,
+    );
     setFormError("");
     setDrawer("edit");
     closeTemplateMenu();
@@ -196,6 +201,7 @@ export default function SetupTab() {
       });
       setName("");
       setInformation("");
+      setTemplateKind(TEMPLATE_KIND_OPTIONS[0].value);
       closeDrawer();
     } catch {
       setFormError("Network error. Try again.");
@@ -339,6 +345,8 @@ export default function SetupTab() {
             formError={formError}
             name={name}
             setName={setName}
+            templateKind={templateKind}
+            setTemplateKind={setTemplateKind}
             information={information}
             setInformation={setInformation}
             onSave={onSave}

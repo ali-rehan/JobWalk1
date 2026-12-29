@@ -5,16 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Alert from "@mui/material/Alert"; 
 import TextField from "@mui/material/TextField";
 import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import { shortId } from "@/lib/ids";
 import {
   buildPublicShareSurveyPath,
-  buildShowSurveyShareText,
   linesWithShareBoxEnabled,
 } from "@/lib/surveyShare";
 import OnSiteShell, { ONSITE } from "@/components/OnSiteShell";
@@ -22,6 +18,7 @@ import ActionDrawer from "@/components/ActionDrawer";
 import ClipboardCopy from "@/components/ClipboardCopy";
 import SurveyFormEachLine from "@/components/SurveyFormEachLine";
 import { useSignedInPerson } from "@/components/useSignedInPerson";
+import { formCardSx, formFieldSx } from "@/lib/onSiteFormSx";
 import { loadDraft, loadSurvey, saveDraft, saveSurvey } from "@/lib/offlineDb";
 import { useSurveyPhotoSync } from "@/lib/useSurveyPhotoSync";
 import ToggleOffIcon from '@mui/icons-material/ToggleOff';
@@ -40,6 +37,9 @@ function cloneLines(nextLines) {
 }
 
 function SurveyFormPage() {
+  const theme = useTheme();
+  const fieldSx = formFieldSx(theme);
+  const cardSx = { ...formCardSx(theme), mb: 1.5, color: theme.palette.text.primary };
   const router = useRouter();
   const searchParams = useSearchParams();
   const querySurveyId = String(searchParams.get("surveyId") || "").trim();
@@ -55,10 +55,10 @@ function SurveyFormPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [sharePreview, setSharePreview] = useState("");
   const [sharingSelected, setSharingSelected] = useState(false);
   const [shareLinkDrawerOpen, setShareLinkDrawerOpen] = useState(false);
   const [shareLinkUrl, setShareLinkUrl] = useState("");
+  const [shareLinkTitle, setShareLinkTitle] = useState("");
   const draftRef = useRef(null);
   const linesRef = useRef([]);
   const surveyNameRef = useRef("");
@@ -79,13 +79,6 @@ function SurveyFormPage() {
       ),
     loading,
   });
-
-  const fieldSx = {
-    "& .MuiOutlinedInput-root": {
-      bgcolor: "#fff",
-      borderRadius: "14px",
-    },
-  };
 
   useEffect(() => {
     draftRef.current = draft;
@@ -227,6 +220,14 @@ function SurveyFormPage() {
             : "",
         );
       }
+
+      if (/^run_/.test(id) && reuseLines?.length) {
+        setSurveyName((current) => current || saved.surveyName || "");
+        setLines(reuseLines);
+        if (!cancelled) setLoading(false);
+        return;
+      }
+
       if (projectNumber) {
         try {
           const savedResponse = await fetch(
@@ -256,14 +257,41 @@ function SurveyFormPage() {
                   : "",
               );
             }
+          } else if (/^run_/.test(id)) {
+            setError(
+              savedResponse.status === 401
+                ? "Sign in again to open this survey."
+                : savedData.error ||
+                    "Could not load this saved survey from the project.",
+            );
+            if (!cancelled) setLoading(false);
+            return;
           }
         } catch {
-          /* fall through to the survey template */
+          if (/^run_/.test(id)) {
+            setError("Could not load this saved survey. Check your connection.");
+            if (!cancelled) setLoading(false);
+            return;
+          }
         }
+      } else if (/^run_/.test(id)) {
+        setError("Open this survey from a job walk project.");
+        if (!cancelled) setLoading(false);
+        return;
       }
       if (reuseLines) {
         setSurveyName((current) => current || saved.surveyName || "");
         setLines(reuseLines);
+      }
+
+      if (/^run_/.test(id)) {
+        if (reuseLines) {
+          if (!cancelled) setLoading(false);
+          return;
+        }
+        setError("This saved survey has no lines yet.");
+        if (!cancelled) setLoading(false);
+        return;
       }
 
       try {
@@ -381,11 +409,12 @@ function SurveyFormPage() {
         body: JSON.stringify({
           surveyId: id,
           surveyName: surveyNameRef.current,
-          lines: linesRef.current,
+          lines: cloneLines(linesRef.current),
           equipmentTag: equipmentTagRef.current,
           typicalFor: typicalForRef.current,
           complete: true,
           publicShare: true,
+          shareMode: "all",
         }),
       },
     );
@@ -455,25 +484,6 @@ let ShowDatatt = {
     return { surveyId: newSurveyId, shareToken };
   }
 
-  async function deliverShare(text) {
-    const title = String(draftRef.current?.name || surveyName || "Survey").trim();
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({ title, text });
-        return "shared";
-      } catch (shareError) {
-        if (shareError?.name === "AbortError") return "cancelled";
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(text);
-      return "copied";
-    } catch {
-      setSharePreview(text);
-      return "preview";
-    }
-  }
-
   async function shareSurvey(mode) {
     setError("");
     setNotice("");
@@ -482,62 +492,42 @@ let ShowDatatt = {
       return;
     }
 
-    let linesForShare = linesRef.current;
-    let url = shareUrl();
-    let savedSelectionMessage = "";
-
     setSharingSelected(true);
     try {
       if (mode === "selected") {
         const selectedLines = linesWithShareBoxEnabled(linesRef.current);
         const saved = await saveSelectedLinesAsNewSurvey(selectedLines);
-        linesForShare = selectedLines;
-        url = shareUrl(saved.surveyId, saved.shareToken);
-        savedSelectionMessage = "Shared selection saved to the project.";
+        const url = shareUrl(saved.surveyId, saved.shareToken);
+        setShareLinkTitle(name.trim() || "Share selected");
         setShareLinkUrl(url);
         setShareLinkDrawerOpen(true);
-        setNotice(savedSelectionMessage);
+        setNotice("Share link includes the lines you selected.");
         return;
       }
-      const shareToken = await ensurePublicShareToken();
-      url = shareUrl(surveyId, shareToken);
+
+      if (mode === "all") {
+        if (!linesRef.current.length) {
+          setError("Add survey lines before sharing.");
+          return;
+        }
+        await saveProjectSurvey(linesRef.current, true);
+        const shareToken = await ensurePublicShareToken();
+        const url = shareUrl(surveyId, shareToken);
+        const linkTitle =
+          surveyNameRef.current.trim() ||
+          surveyName.trim() ||
+          "Full survey";
+        setShareLinkTitle(linkTitle);
+        setShareLinkUrl(url);
+        setShareLinkDrawerOpen(true);
+        setNotice("Share link includes all survey lines.");
+        return;
+      }
     } catch (saveError) {
       setError(saveError.message || "Could not prepare the share link.");
       return;
     } finally {
       setSharingSelected(false);
-    }
-
-    const text = buildShowSurveyShareText({
-      mode,
-      draft: draftRef.current,
-      surveyName,
-      equipmentTag: equipmentTagRef.current,
-      typicalFor: typicalForRef.current,
-      lines: linesForShare,
-      shareUrl: url,
-    });
-    if (!text.trim()) {
-      setError("Nothing to share yet.");
-      return;
-    }
-    const outcome = await deliverShare(text);
-    if (outcome === "copied") {
-      setNotice(
-        savedSelectionMessage
-          ? `${savedSelectionMessage} Share text copied.`
-          : "Share text copied. Paste it into email or messages.",
-      );
-    } else if (outcome === "shared") {
-      setNotice(
-        savedSelectionMessage
-          ? `${savedSelectionMessage} Share sheet opened.`
-          : "Share sheet opened.",
-      );
-    } else if (outcome === "cancelled") {
-      setNotice(savedSelectionMessage || "Share cancelled.");
-    } else if (savedSelectionMessage) {
-      setNotice(savedSelectionMessage);
     }
   }
 
@@ -564,7 +554,7 @@ let ShowDatatt = {
       onBack={goBack}
     >
       {!ready || loading ? (
-        <Typography sx={{ color: ONSITE.MUTED }}>Loading survey…</Typography>
+        <Typography sx={{ color: "text.secondary" }}>Loading survey…</Typography>
       ) : null}
       {offline ? (
         <Alert
@@ -582,21 +572,11 @@ let ShowDatatt = {
       ) : null}
       {!loading && !error ? (
         <>
-        <Stack
-          spacing={1.5}
-          sx={{
-            bgcolor: "#fff",
-            borderRadius: "20px",
-            p: 2,
-            mb: 1.5,
-            boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
-          }}
-        >       
-
-        <Typography sx={{ fontSize: 24, fontWeight: 800 }}>
+        <Stack spacing={1.5} sx={cardSx}>
+        <Typography sx={{ fontSize: 24, fontWeight: 800, color: "text.primary" }}>
         Instructions: Selected Share 
         </Typography>
-        <Typography sx={{ fontSize: 16, fontWeight: 400 }}>
+        <Typography sx={{ fontSize: 16, fontWeight: 400, color: "text.secondary" }}>
         Typically, Selected Share is used to send limited information to sub-contractors or vendors. 
         Use on/off switches <ToggleOffIcon color="primary" /> on top right in each box to select which boxes to share. 
           You can edit the notes and pictures in each box, this will not effect the original survey.
@@ -611,47 +591,29 @@ let ShowDatatt = {
               />  
         </Stack>
         
-        <Stack
-          spacing={1.5}
-          sx={{
-            bgcolor: "#fff",
-            borderRadius: "20px",
-            p: 2,
-            mb: 1.5,
-            boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
-          }}
-        >     
-        <Typography sx={{ fontSize: 24, fontWeight: 800 }}>
+        <Stack spacing={1.5} sx={cardSx}>
+        <Typography sx={{ fontSize: 24, fontWeight: 800, color: "text.primary" }}>
           Instructions: Share All Boxes 
         </Typography>
-      <Typography sx={{ fontSize: 16, fontWeight: 400 }}>
+      <Typography sx={{ fontSize: 16, fontWeight: 400, color: "text.secondary" }}>
           Use Share All button to share all boxes at once. The notes and pictures will stay the same as the original survey.
         </Typography>
         
 
         </Stack>
 
-        <Stack
-          spacing={1.5}
-          sx={{
-            bgcolor: "#fff",
-            borderRadius: "20px",
-            p: 2,
-            mb: 1.5,
-            boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
-          }}
-        >     
-        <Typography sx={{ fontSize: 20, fontWeight: 600 }}>
+        <Stack spacing={1.5} sx={cardSx}>
+        <Typography sx={{ fontSize: 20, fontWeight: 600, color: "text.primary" }}>
           {`Equipment tag: ${equipmentTag}`}
         </Typography>
-        <Typography sx={{ fontSize: 16, fontWeight: 600 }}>
+        <Typography sx={{ fontSize: 16, fontWeight: 600, color: "text.primary" }}>
           Quantity (typical): {typicalFor}
         </Typography>
         </Stack>
         </>
       ) : null}
       {!loading && !error && lines.length === 0 ? (
-        <Typography sx={{ color: ONSITE.MUTED }}>
+        <Typography sx={{ color: "text.secondary" }}>
           This survey has no information lines.
         </Typography>
       ) : null}
@@ -674,6 +636,7 @@ let ShowDatatt = {
       <Stack direction="row" spacing={1.25} sx={{ mt: 2 }}>
         <Button
           variant="contained"
+          disabled={sharingSelected || lines.length === 0}
           onClick={() => shareSurvey("all")}
           sx={{
             flex: 1,
@@ -686,7 +649,7 @@ let ShowDatatt = {
             "&:hover": { bgcolor: "#DC7A16", boxShadow: "none" },
           }}
         >
-          Share all
+          {sharingSelected ? "Saving…" : "Share all"}
         </Button>
         <Button
           variant="contained"
@@ -710,21 +673,15 @@ let ShowDatatt = {
           {sharingSelected ? "Saving…" : "Share selected"}
         </Button>
       </Stack>
-      <Dialog open={Boolean(sharePreview)} onClose={() => setSharePreview("")} fullWidth maxWidth="sm">
-        <DialogTitle>Share survey</DialogTitle>
-        <DialogContent>
-          <Typography sx={{ whiteSpace: "pre-wrap" }}>{sharePreview}</Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setSharePreview("")}>Close</Button>
-        </DialogActions>
-      </Dialog>
       <ActionDrawer
         open={shareLinkDrawerOpen}
-        title={name.trim() || "Share link"}
+        title={shareLinkTitle.trim() || name.trim() || "Share link"}
         onClose={() => setShareLinkDrawerOpen(false)}
       >
-        <ClipboardCopy copyText={shareLinkUrl} newtitle={name} />
+        <ClipboardCopy
+          copyText={shareLinkUrl}
+          newtitle={shareLinkTitle.trim() || name.trim() || "Share link"}
+        />
       </ActionDrawer>
     </OnSiteShell>
   );

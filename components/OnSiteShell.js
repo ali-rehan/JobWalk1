@@ -4,6 +4,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import JobWalkSiteFooter from "@/components/JobWalkSiteFooter";
 
 export const ONSITE = {
@@ -22,15 +23,25 @@ export default function OnSiteShell({
   children,
   hideHeader = false,
 }) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const frameBg = hideHeader
+    ? isDark
+      ? theme.palette.background.paper
+      : ONSITE.PAGE
+    : isDark
+      ? theme.palette.background.default
+      : ONSITE.NAVY;
+
   return (
-    <Box sx={{ minHeight: "100vh", width: "100%", bgcolor: hideHeader ? ONSITE.PAGE : ONSITE.NAVY }}>
+    <Box sx={{ minHeight: "100vh", width: "100%", bgcolor: frameBg }}>
       <Box
         sx={{
           width: "100%",
           maxWidth: 750,
           mx: "auto",
           minHeight: "100vh",
-          bgcolor: hideHeader ? ONSITE.PAGE : ONSITE.NAVY,
+          bgcolor: frameBg,
           display: "flex",
           flexDirection: "column",
         }}
@@ -55,9 +66,10 @@ export default function OnSiteShell({
           </Stack>
         )}
         <Box
-          sx={{
+          sx={(theme) => ({
             flex: 1,
-            bgcolor: ONSITE.PAGE,
+            bgcolor: theme.palette.mode === "dark" ? theme.palette.background.paper : ONSITE.PAGE,
+            color: theme.palette.text.primary,
             borderTopLeftRadius: hideHeader ? 0 : 28,
             borderTopRightRadius: hideHeader ? 0 : 28,
             px: 2,
@@ -65,7 +77,7 @@ export default function OnSiteShell({
             pb: "calc(20px + env(safe-area-inset-bottom, 0px))",
             display: "flex",
             flexDirection: "column",
-          }}
+          })}
         >
           <Box sx={{ flex: 1 }}>{children}</Box>
           <JobWalkSiteFooter />

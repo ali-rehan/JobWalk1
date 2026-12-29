@@ -10,18 +10,20 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import ActionDrawer from "@/components/ActionDrawer";
+import ClipboardCopy from "@/components/ClipboardCopy";
+import { buildPersonnelInvitePath } from "@/lib/personnelInvitePath";
 
-const emptyForm = { name: "", email: "", position: "", mobile: "" };
 
-export default function PersonnelTab() {
+export default function PersonnelTab({ companyId = "", companyName = "" }) {
   const [people, setPeople] = useState([]);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(emptyForm);
-  const [formError, setFormError] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [inviteKind, setInviteKind] = useState("");
+  const [inviteUrl, setInviteUrl] = useState("");
+
+  const inviterId = String(companyId || "").trim();
+  const inviterName = String(companyName || "").trim();
 
   useEffect(() => {
     let cancelled = false;
@@ -56,57 +58,60 @@ export default function PersonnelTab() {
     });
   }, [people, query]);
 
-  function update(field) {
-    return (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
+  function openInvite(position) {
+    if (!inviterId) {
+      setError("Company information is missing. Sign in again or open Setup.");
+      return;
+    }
+    if (typeof window === "undefined") return;
+    const url = buildPersonnelInvitePath({
+      companyId: inviterId,
+      companyName: inviterName,
+      position,
+      origin: window.location.origin,
+    });
+    setInviteUrl(url);
+    setInviteKind(position);
   }
 
-  async function onSave(event) {
-    event.preventDefault();
-    setFormError("");
-    setSaving(true);
-    try {
-      const response = await fetch("/api/personnel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        setFormError(data.error || "Could not add this person.");
-        return;
-      }
-      setPeople((current) =>
-        [...current, data.person].sort((a, b) => a.name.localeCompare(b.name)),
-      );
-      setForm(emptyForm);
-      setOpen(false);
-    } catch {
-      setFormError("Network error. Try again.");
-    } finally {
-      setSaving(false);
-    }
-  }
+  const inviteDrawerTitle =
+    inviteKind === "Admin"
+      ? "Invite Admin"
+      : inviteKind === "Field"
+        ? "Invite Field"
+        : "Invite link";
 
   return (
     <Stack spacing={2}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} flexWrap="wrap">
         <TextField
           label="Search name or email"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          sx={{ flex: 1, minWidth: 200 }}
         />
         <Button
           variant="contained"
-          onClick={() => {
-            setFormError("");
-            setOpen(true);
-          }}
+          onClick={() => openInvite("Admin")}
           sx={{ flexShrink: 0, alignSelf: { sm: "flex-start" } }}
         >
-          Add person
+          Invite Admin
+        </Button>
+        <Button
+          variant="contained"
+          onClick={() => openInvite("Field")}
+          sx={{ flexShrink: 0, alignSelf: { sm: "flex-start" } }}
+        >
+          Invite Field
         </Button>
       </Stack>
 
+      {!inviterId ? (
+        <Alert severity="warning">
+          Company ID is not available. Invite links cannot be created until your account is linked
+          to a company.
+        </Alert>
+      ) : null}
       {error ? <Alert severity="error">{error}</Alert> : null}
       {loading ? <Typography sx={{ color: "#7B8494" }}>Loading personnel…</Typography> : null}
       {!loading && !error && people.length === 0 ? (
@@ -124,7 +129,7 @@ export default function PersonnelTab() {
         }}
       >
         {visible.map((person) => (
-          <Card key={person.id} elevation={0}>
+          <Card key={`${person.email}-${person.id}`} elevation={0}>
             <CardContent>
               <Typography variant="subtitle1">{person.name || "Unnamed"}</Typography>
               <Typography color="text.secondary" variant="body2">
@@ -140,24 +145,17 @@ export default function PersonnelTab() {
       </Box>
 
       <ActionDrawer
-        open={open}
-        title="Add person"
-        onClose={() => setOpen(false)}
-        actions={
-          <Button type="submit" form="add-person-form" variant="contained" fullWidth disabled={saving}>
-            {saving ? "Saving…" : "Save person"}
-          </Button>
-        }
+        open={Boolean(inviteKind)}
+        title={inviteDrawerTitle}
+        onClose={() => {
+          setInviteKind("");
+          setInviteUrl("");
+        }}
       >
-        <form id="add-person-form" onSubmit={onSave}>
-          <Stack spacing={2}>
-            {formError ? <Alert severity="error">{formError}</Alert> : null}
-            <TextField label="Name" value={form.name} onChange={update("name")} required />
-            <TextField label="Email" type="email" value={form.email} onChange={update("email")} required />
-            <TextField label="Position" value={form.position} onChange={update("position")} required />
-            <TextField label="Mobile number" type="tel" value={form.mobile} onChange={update("mobile")} required />
-          </Stack>
-        </form>
+        <ClipboardCopy
+          copyText={inviteUrl}
+          newtitle={inviterName || inviteDrawerTitle}
+        />
       </ActionDrawer>
     </Stack>
   );

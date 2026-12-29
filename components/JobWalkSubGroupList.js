@@ -9,21 +9,15 @@ import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import IosShareIcon from "@mui/icons-material/IosShare";
 import ActionDrawer from "@/components/ActionDrawer";
-import { ONSITE } from "@/components/OnSiteShell";
 import {
   groupDisplayName,
   surveyLabelsForGroup,
 } from "@/lib/jobWalkSubGroupDisplay";
-
-const fieldSx = {
-  "& .MuiOutlinedInput-root": {
-    bgcolor: "#fff",
-    borderRadius: "14px",
-  },
-};
+import { formCardSx, formFieldSx } from "@/lib/onSiteFormSx";
 
 export default function JobWalkSubGroupList({
   groups,
@@ -35,6 +29,17 @@ export default function JobWalkSubGroupList({
   onGroupSaved,
   onError,
 }) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const fieldSx = formFieldSx(theme);
+  const groupCardSx = {
+    ...formCardSx(theme),
+    borderRadius: "16px",
+    px: 2,
+    py: 1.5,
+    border: isDark ? 1 : 0,
+    borderColor: "divider",
+  };
   const [menuAnchor, setMenuAnchor] = useState(null);
   const [menuGroup, setMenuGroup] = useState(null);
   const [editGroup, setEditGroup] = useState(null);
@@ -116,13 +121,13 @@ export default function JobWalkSubGroupList({
   return (
     <>
       <Stack spacing={1} sx={{ mt: 1.5 }}>
-        <Typography sx={{ fontWeight: 800, fontSize: "1rem", color: ONSITE.NAVY, px: 0.25 }}>
+        <Typography sx={{ fontWeight: 800, fontSize: "1rem", color: "text.primary", px: 0.25 }}>
           Groups
         </Typography>
 
         
         {list.length === 0 ? (
-          <Typography sx={{ color: ONSITE.MUTED, fontSize: "0.9rem", px: 0.25 }}>
+          <Typography sx={{ color: "text.secondary", fontSize: "0.9rem", px: 0.25 }}>
             Groups you create from selected surveys will appear here.
           </Typography>
         ) : ( 
@@ -134,10 +139,10 @@ export default function JobWalkSubGroupList({
                 alignItems: "center",
                 gap: 0.75,
                 fontSize: "0.9rem",
-                color: ONSITE.MUTED,
+                color: "text.secondary",
               }}
             >
-              <EditOutlinedIcon fontSize="small" sx={{ color: ONSITE.NAVY }} />
+              <EditOutlinedIcon fontSize="small" sx={{ color: "text.primary" }} />
               Edit Group Name
             </Typography>
             <Typography
@@ -146,10 +151,10 @@ export default function JobWalkSubGroupList({
                 alignItems: "center",
                 gap: 0.75,
                 fontSize: "0.9rem",
-                color: ONSITE.MUTED,
+                color: "text.secondary",
               }}
             >
-              <IosShareIcon fontSize="small" sx={{ color: ONSITE.BLUE }} />
+              <IosShareIcon fontSize="small" sx={{ color: "primary.main" }} />
               Share Group Link, or Generate Proposal with AI
             </Typography>
           </Stack>
@@ -160,32 +165,23 @@ export default function JobWalkSubGroupList({
             const labels = surveyLabelsForGroup(group, projectSurveys);
             const showId = !String(group.name || "").trim();
             return (
-              <Box
-                key={group.id || group.subProjectId}
-                sx={{
-                  bgcolor: "#fff",
-                  borderRadius: "16px",
-                  px: 2,
-                  py: 1.5,
-                  boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
-                }}
-              >
+              <Box key={group.id || group.subProjectId} sx={groupCardSx}>
                 <Stack direction="row" alignItems="flex-start" spacing={1}>
                   <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: 700, color: ONSITE.NAVY, fontSize: "0.95rem" }}>
+                    <Typography sx={{ fontWeight: 700, color: "text.primary", fontSize: "0.95rem" }}>
                       {title}
                     </Typography>
                     {showId ? (
-                      <Typography sx={{ color: ONSITE.MUTED, fontSize: "0.75rem", mt: 0.25 }}>
+                      <Typography sx={{ color: "text.secondary", fontSize: "0.75rem", mt: 0.25 }}>
                         {group.subProjectId}
                       </Typography>
                     ) : null}
-                    <Typography sx={{ color: ONSITE.MUTED, fontSize: "0.82rem", mt: 0.5 }}>
+                    <Typography sx={{ color: "text.secondary", fontSize: "0.82rem", mt: 0.5 }}>
                       {group.surveyIds?.length || 0} survey
                       {(group.surveyIds?.length || 0) === 1 ? "" : "s"}
                     </Typography>
                     {labels ? (
-                      <Typography sx={{ color: ONSITE.NAVY, fontSize: "0.85rem", mt: 0.75 }}>
+                      <Typography sx={{ color: "text.primary", fontSize: "0.85rem", mt: 0.75 }}>
                         {labels}
                       </Typography>
                     ) : null}
@@ -195,7 +191,7 @@ export default function JobWalkSubGroupList({
                       type="button"
                       aria-label="Edit group name"
                       onClick={() => openEdit(group)}
-                      sx={{ color: ONSITE.NAVY }}
+                      sx={{ color: "text.primary" }}
                     >
                       <EditOutlinedIcon fontSize="small" />
                     </IconButton>
@@ -205,7 +201,7 @@ export default function JobWalkSubGroupList({
                       aria-haspopup="menu"
                       aria-expanded={menuGroup?.subProjectId === group.subProjectId && Boolean(menuAnchor)}
                       onClick={(event) => openGroupMenu(event, group)}
-                      sx={{ color: ONSITE.BLUE }}
+                      sx={{ color: "primary.main" }}
                     >
                       <IosShareIcon fontSize="small" />
                     </IconButton>

@@ -16,6 +16,7 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import {
   listPendingJobWalkProjects,
   listPendingJobWalks,
@@ -81,15 +82,17 @@ function pendingProjectToWalk(item) {
 }
 
 function SummaryCard({ icon, iconBg, iconColor, title, detail }) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
   return (
     <Box
       sx={{
         flex: 1,
-        bgcolor: "#fff",
+        bgcolor: isDark ? theme.palette.background.default : "#fff",
         borderRadius: "18px",
         px: 1.5,
         py: 1.25,
-        boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
+        boxShadow: isDark ? "none" : "0 8px 24px rgba(27,36,48,0.06)",
         display: "flex",
         alignItems: "center",
         gap: 1.25,
@@ -112,11 +115,16 @@ function SummaryCard({ icon, iconBg, iconColor, title, detail }) {
       </Box>
       <Box sx={{ minWidth: 0 }}>
         <Typography
-          sx={{ fontWeight: 700, fontSize: "0.95rem", lineHeight: 1.2 }}
+          sx={{
+            fontWeight: 700,
+            fontSize: "0.95rem",
+            lineHeight: 1.2,
+            color: "text.primary",
+          }}
         >
           {title}
         </Typography>
-        <Typography sx={{ color: "#7B8494", fontSize: "0.78rem" }}>
+        <Typography sx={{ color: "text.secondary", fontSize: "0.78rem" }}>
           {detail}
         </Typography>
       </Box>
@@ -138,6 +146,9 @@ function DayCell({
   const today = key === todayKey;
   const outside = month != null && day.getMonth() !== month;
   const count = counts[key] || 0;
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const dayAccent = isDark ? theme.palette.primary.main : NAVY;
 
   return (
     <Box
@@ -166,11 +177,15 @@ function DayCell({
           borderRadius: "12px",
           display: "grid",
           placeItems: "center",
-          bgcolor: selected ? NAVY : "transparent",
-          color: selected ? "#fff" : outside ? "#C0C6D0" : NAVY,
+          bgcolor: selected ? dayAccent : "transparent",
+          color: selected
+            ? "#fff"
+            : outside
+              ? "text.disabled"
+              : "text.primary",
           fontWeight: selected || today ? 700 : 600,
           fontSize: "0.95rem",
-          outline: today && !selected ? `1.5px solid ${NAVY}` : "none",
+          outline: today && !selected ? `1.5px solid ${dayAccent}` : "none",
         }}
       >
         {day.getDate()}
@@ -188,6 +203,8 @@ function DayCell({
 }
 
 export default function HomeScreen() {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
   const router = useRouter();
   const { person, ready, offline } = useSignedInPerson();
   const today = useMemo(() => new Date(), []);
@@ -383,14 +400,20 @@ export default function HomeScreen() {
   }
 
   return (
-    <Box sx={{ minHeight: "100vh", width: "100%", bgcolor: NAVY }}>
+    <Box
+      sx={{
+        minHeight: "100vh",
+        width: "100%",
+        bgcolor: isDark ? theme.palette.background.default : NAVY,
+      }}
+    >
       <Box
         sx={{
           width: "100%",
           maxWidth: 750,
           mx: "auto",
           minHeight: "100vh",
-          bgcolor: NAVY,
+          bgcolor: isDark ? theme.palette.background.default : NAVY,
           display: "flex",
           flexDirection: "column",
         }}
@@ -429,7 +452,8 @@ export default function HomeScreen() {
         <Box
           sx={{
             flex: 1,
-            bgcolor: PAGE,
+            bgcolor: isDark ? theme.palette.background.paper : PAGE,
+            color: theme.palette.text.primary,
             borderTopLeftRadius: 28,
             borderTopRightRadius: 28,
             px: 2,
@@ -441,7 +465,7 @@ export default function HomeScreen() {
         >
           <Box sx={{ flex: 1 }}>
             {!ready ? (
-              <Typography sx={{ color: "#7B8494" }}>Loading…</Typography>
+              <Typography sx={{ color: "text.secondary" }}>Loading…</Typography>
             ) : (
               <Stack spacing={2}>
                 <Stack
@@ -450,14 +474,14 @@ export default function HomeScreen() {
                   alignItems="flex-start"
                 >
                   <Box>
-                    <Typography sx={{ color: "#8B93A1", fontSize: "0.82rem" }}>
+                    <Typography sx={{ color: "text.secondary", fontSize: "0.82rem" }}>
                       {formatHeaderDate(today)}
                     </Typography>
                     <Typography
                       sx={{
                         fontWeight: 800,
                         fontSize: "1.7rem",
-                        color: NAVY,
+                        color: "text.primary",
                         lineHeight: 1.15,
                       }}
                     >
@@ -474,8 +498,8 @@ export default function HomeScreen() {
                         px: 1.1,
                         py: 0.45,
                         borderRadius: 999,
-                        bgcolor: "#fff",
-                        boxShadow: "0 4px 14px rgba(27,36,48,0.06)",
+                        bgcolor: isDark ? theme.palette.background.default : "#fff",
+                        boxShadow: isDark ? "none" : "0 4px 14px rgba(27,36,48,0.06)",
                         display: "flex",
                         alignItems: "center",
                         gap: 0.7,
@@ -493,7 +517,7 @@ export default function HomeScreen() {
                         sx={{
                           fontSize: "0.78rem",
                           fontWeight: 600,
-                          color: NAVY,
+                          color: "text.primary",
                         }}
                       >
                         {syncedLabel}
@@ -505,7 +529,7 @@ export default function HomeScreen() {
                         minHeight: 32,
                         px: 0.5,
                         py: 0,
-                        color: NAVY,
+                        color: "text.primary",
                         fontWeight: 700,
                         fontSize: "0.82rem",
                         textTransform: "none",
@@ -590,13 +614,14 @@ export default function HomeScreen() {
                       aria-label="Previous"
                       onClick={() => shiftPeriod(-1)}
                       size="small"
+                      sx={{ color: "text.primary" }}
                     >
                       <ChevronLeftIcon />
                     </IconButton>
                     <Typography
                       sx={{
                         fontWeight: 700,
-                        color: NAVY,
+                        color: "text.primary",
                         minWidth: 132,
                         textAlign: "center",
                       }}
@@ -607,6 +632,7 @@ export default function HomeScreen() {
                       aria-label="Next"
                       onClick={() => shiftPeriod(1)}
                       size="small"
+                      sx={{ color: "text.primary" }}
                     >
                       <ChevronRightIcon />
                     </IconButton>
@@ -614,7 +640,7 @@ export default function HomeScreen() {
                   <Box
                     sx={{
                       display: "flex",
-                      bgcolor: "#E7EBF1",
+                      bgcolor: isDark ? theme.palette.action.hover : "#E7EBF1",
                       borderRadius: 999,
                       p: 0.35,
                     }}
@@ -629,11 +655,20 @@ export default function HomeScreen() {
                           borderRadius: 999,
                           fontSize: "0.78rem",
                           fontWeight: 700,
-                          bgcolor: view === option ? NAVY : "transparent",
-                          color: view === option ? "#fff" : "#5C6675",
+                          bgcolor:
+                            view === option
+                              ? isDark
+                                ? theme.palette.primary.main
+                                : NAVY
+                              : "transparent",
+                          color: view === option ? "#fff" : "text.secondary",
                           "&:hover": {
                             bgcolor:
-                              view === option ? NAVY : "rgba(27,36,48,0.06)",
+                              view === option
+                                ? isDark
+                                  ? theme.palette.primary.dark
+                                  : NAVY
+                                : theme.palette.action.selected,
                           },
                         }}
                       >
@@ -656,7 +691,7 @@ export default function HomeScreen() {
                         key={`${label}-${index}`}
                         sx={{
                           textAlign: "center",
-                          color: "#9AA3B2",
+                          color: "text.secondary",
                           fontSize: "0.75rem",
                           fontWeight: 700,
                         }}
@@ -695,28 +730,28 @@ export default function HomeScreen() {
 
                 <Box
                   sx={{
-                    bgcolor: "#fff",
+                    bgcolor: isDark ? theme.palette.background.default : "#fff",
                     borderRadius: "20px",
                     overflow: "hidden",
-                    boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
+                    boxShadow: isDark ? "none" : "0 8px 24px rgba(27,36,48,0.06)",
                   }}
                 >
                   <Stack
                     direction="row"
                     justifyContent="space-between"
                     alignItems="center"
-                    sx={{ px: 2, py: 1.4, borderBottom: "1px solid #EEF1F5" }}
+                    sx={{ px: 2, py: 1.4, borderBottom: 1, borderColor: "divider" }}
                   >
-                    <Typography sx={{ fontWeight: 800, color: NAVY }}>
+                    <Typography sx={{ fontWeight: 800, color: "text.primary" }}>
                       {dayHeading(selected, todayKey)}
                     </Typography>
-                    <Typography sx={{ color: "#8B93A1", fontSize: "0.82rem" }}>
+                    <Typography sx={{ color: "text.secondary", fontSize: "0.82rem" }}>
                       {dayWalks.length}{" "}
                       {dayWalks.length === 1 ? "walk" : "walks"}
                     </Typography>
                   </Stack>
                   {dayWalks.length === 0 ? (
-                    <Typography sx={{ px: 2, py: 2.25, color: "#8B93A1" }}>
+                    <Typography sx={{ px: 2, py: 2.25, color: "text.secondary" }}>
                       No job walks on this day.
                     </Typography>
                   ) : (
@@ -726,7 +761,7 @@ export default function HomeScreen() {
                         component={Link}
                         href={
                           walk.projectNumber
-                            ? `/job-walk/DisplayProject?project=${walk.projectNumber}`
+                            ? `/job-walk/new?project=${walk.projectNumber}`
                             : "/dashboard"
                         }
                         sx={{
@@ -737,7 +772,8 @@ export default function HomeScreen() {
                           py: 1.4,
                           textDecoration: "none",
                           color: "inherit",
-                          borderTop: index === 0 ? 0 : "1px solid #EEF1F5",
+                          borderTop: index === 0 ? 0 : 1,
+                          borderColor: "divider",
                         }}
                       >
                         <Box sx={{ width: 74, flexShrink: 0 }}>
@@ -745,7 +781,7 @@ export default function HomeScreen() {
                             sx={{
                               fontWeight: 700,
                               fontSize: "0.82rem",
-                              color: NAVY,
+                              color: "text.primary",
                               lineHeight: 1.15,
                               whiteSpace: "nowrap",
                             }}
@@ -754,16 +790,10 @@ export default function HomeScreen() {
                           </Typography>
                         </Box>
                         <Box sx={{ flex: 1, minWidth: 0 }}>
-                          <Typography
-                            sx={{ fontWeight: 700, color: NAVY }}
-                            noWrap
-                          >
+                          <Typography sx={{ fontWeight: 700, color: "text.primary" }} noWrap>
                             {walk.name}
                           </Typography>
-                          <Typography
-                            sx={{ color: "#8B93A1", fontSize: "0.8rem" }}
-                            noWrap
-                          >
+                          <Typography sx={{ color: "text.secondary", fontSize: "0.8rem" }} noWrap>
                             {walk.locationCustomer ||
                               walk.conductedBy ||
                               "Job walk"}
@@ -783,9 +813,7 @@ export default function HomeScreen() {
                         >
                           {walk.pending ? "Pending" : "Done"}
                         </Box>
-                        <ChevronRightIcon
-                          sx={{ color: "#C0C6D0", fontSize: 20 }}
-                        />
+                        <ChevronRightIcon sx={{ color: "text.disabled", fontSize: 20 }} />
                       </Box>
                     ))
                   )}
