@@ -760,6 +760,13 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       }
     }
 
+    const templateIdForSave = String(
+      nextTemplateId ||
+        (match?.id && String(match.id).includes("JobWalkTemplate") ? match.id : "") ||
+        (surveyKey.includes("JobWalkTemplate") ? surveyKey : "") ||
+        (fresh ? surveyKey : ""),
+    ).trim();
+
     try {
       const response = await fetch(
         `/api/job-walk-projects/${encodeURIComponent(activeProjectNumber)}/surveys`,
@@ -768,7 +775,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             surveyId: instanceId,
-            ...(nextTemplateId ? { templateId: nextTemplateId } : {}),
+            ...(templateIdForSave ? { templateId: templateIdForSave } : {}),
             surveyName: nextName,
             lines: nextLines,
             equipmentTag: fresh ? "" : undefined,
@@ -800,7 +807,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
         customerName,
         address,
         surveyId: instanceId,
-        ...(nextTemplateId ? { templateId: nextTemplateId } : {}),
+        ...(templateIdForSave ? { templateId: templateIdForSave } : {}),
         surveyName: nextName,
         lines: nextLines,
         equipmentTag: fresh ? "" : undefined,
@@ -811,7 +818,7 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       });
     }
     const projectQuery = `&project=${encodeURIComponent(activeProjectNumber)}`;
-    const templateForUrl = nextTemplateId || (fresh ? surveyKey : "");
+    const templateForUrl = templateIdForSave || nextTemplateId || (fresh ? surveyKey : "");
     const templateQuery = templateForUrl
       ? `&template=${encodeURIComponent(templateForUrl)}`
       : "";

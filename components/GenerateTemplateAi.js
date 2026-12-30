@@ -147,7 +147,7 @@ export default function GenerateTemplateAi() {
         examples. For example: Roof inspection for a flat commercial building. Include safety, drainage, and membrane condition. Or, Rooftop package unit replacement..
       </Typography>
 
-      <FormControl fullWidth required sx={onsiteFieldSx}>
+      <FormControl fullWidth required sx={(theme) => onsiteFieldSx(theme)}>
           <InputLabel id="new-template-kind-label">Template type</InputLabel>
           <Select
             labelId="new-template-kind-label"
@@ -171,7 +171,7 @@ export default function GenerateTemplateAi() {
         minRows={5}
         fullWidth
         placeholder="Example: Roof inspection for a flat commercial building. Include safety, drainage, and membrane condition."
-        sx={onsiteFieldSx}
+        sx={(theme) => onsiteFieldSx(theme)}
       />
 
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
@@ -194,7 +194,7 @@ export default function GenerateTemplateAi() {
       </Stack>
 
       {hasDraft ? (
-        <Stack spacing={2} sx={draftCardSx}>
+        <Stack spacing={2} sx={(theme) => draftCardSx(theme)}>
           <Typography sx={{ fontWeight: 700 }}>Draft template</Typography>
           <TextField
             label="Template name"
@@ -202,7 +202,7 @@ export default function GenerateTemplateAi() {
             onChange={(event) => setName(event.target.value)}
             required
             fullWidth
-            sx={onsiteFieldSx}
+            sx={(theme) => onsiteFieldSx(theme)}
           />
            
 
@@ -214,7 +214,7 @@ export default function GenerateTemplateAi() {
             multiline
             minRows={8}
             fullWidth
-            sx={onsiteFieldSx}
+            sx={(theme) => onsiteFieldSx(theme)}
           />
           <Typography color="text.secondary" variant="body2">
             One step per line. Remove empty lines before saving.

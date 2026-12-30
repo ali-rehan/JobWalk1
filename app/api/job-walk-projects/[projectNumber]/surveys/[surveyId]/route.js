@@ -9,7 +9,7 @@ export async function GET(_request, { params }) {
     const survey = await getProjectSurvey({
       companyId,
       projectNumber: String(projectNumber || "").trim(),
-      surveyId: decodeURIComponent(String(surveyId || "").trim()),
+      surveyId: decodeURIComponent(String(surveyId || "")).trim(),
     });
     if (!survey) return json({ error: "Survey not found." }, 404);
     return json({ survey });

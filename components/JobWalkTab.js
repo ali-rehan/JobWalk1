@@ -19,8 +19,7 @@ import Typography from "@mui/material/Typography";
 import CardHeader from "@mui/material/CardHeader";
 import { listPendingJobWalks } from "@/lib/offlineDb";
 import ActionDrawer from "@/components/ActionDrawer";
-//import { NewJobWalkForm } from "@/app/job-walk/new/NewJobWalkForm";
-import  NewJobWalkForm  from "@/app/job-walk/DisplayProject/page.js";
+import { NewJobWalkForm } from "@/app/job-walk/new/NewJobWalkForm";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import IconButton from "@mui/material/IconButton";
 

@@ -575,6 +575,10 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
     if (projectNumber && surveyId && surveyId !== surveyKey) {
       await saveCurrentProjectSurvey(false);
     }
+    if (!projectNumber && /^run_/.test(surveyKey)) {
+      setError("Open this survey from the project page.");
+      return;
+    }
     if (projectNumber) {
       try {
         const response = await fetch(
