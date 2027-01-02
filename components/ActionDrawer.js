@@ -9,10 +9,26 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import CloseIcon from "@mui/icons-material/Close";
 
-export default function ActionDrawer({ open, title, onClose, children, actions }) {
+export default function ActionDrawer({
+  open,
+  title,
+  onClose,
+  children,
+  actions,
+  stacked = false,
+  stackLevel: stackLevelProp,
+}) {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up("md"), { noSsr: true });
   const anchor = isDesktop ? "right" : "bottom";
+  const stackLevel =
+    typeof stackLevelProp === "number"
+      ? stackLevelProp
+      : stacked
+        ? 1
+        : 0;
+  const stackedZ =
+    stackLevel > 0 ? theme.zIndex.modal + stackLevel : undefined;
 
   const paperSx = isDesktop
     ? {
@@ -48,8 +64,16 @@ export default function ActionDrawer({ open, title, onClose, children, actions }
       anchor={anchor}
       open={open}
       onClose={onClose}
+      sx={stackLevel > 0 ? { zIndex: stackedZ } : undefined}
+      ModalProps={
+        stackLevel > 0
+          ? { disableEnforceFocus: true, sx: { zIndex: stackedZ } }
+          : undefined
+      }
       slotProps={{
-        paper: { sx: paperSx },
+        paper: {
+          sx: stackLevel > 0 ? { ...paperSx, zIndex: stackedZ } : paperSx,
+        },
       }}
     >
       {isDesktop ? null : (

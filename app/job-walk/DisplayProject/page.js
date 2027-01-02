@@ -22,7 +22,10 @@ import OnSiteShell, { ONSITE } from "@/components/OnSiteShell";
 import JobWalkSubGroupList from "@/components/JobWalkSubGroupList";
 import SurveyVisitCard from "@/components/SurveyVisitCard";
 import { useSignedInPerson } from "@/components/useSignedInPerson";
-import { customerName as normalizeCustomerName, customerNameKey } from "@/lib/customerName";
+import {
+  customerName as normalizeCustomerName,
+  customerNameKey,
+} from "@/lib/customerName";
 import { buildJobWalkShareText } from "@/lib/jobWalkShare";
 import {
   clearDraft,
@@ -41,10 +44,14 @@ import { shareTitleForGroup } from "@/lib/jobWalkSubGroupDisplay";
 import { surveyCardSubtitle, surveyDisplayTitle } from "@/lib/surveyDisplay";
 import { formCardSx, formFieldSx, outlineButtonSx } from "@/lib/onSiteFormSx";
 import { usePageDebug } from "@/lib/usePageDebug";
+import { ShowSurveyPanel } from "@/app/job-walk/ShowSurvey/page";
+import { SurveyPanel } from "@/app/job-walk/survey/page";
 const filterCustomers = createFilterOptions();
 const steps = ["Details", "Survey", "Share"];
 
-export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) {
+export function NewJobWalkForm({
+  projectNumber: projectNumberFromParent,
+} = {}) {
   const theme = useTheme();
   const fieldSx = formFieldSx(theme);
   const cardSx = formCardSx(theme);
@@ -71,6 +78,8 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
   const [shareLinkUrl, setShareLinkUrl] = useState("");
   const [shareLinkTitle, setShareLinkTitle] = useState("");
   const [sharingGroupId, setSharingGroupId] = useState("");
+  const [showSurveyTarget, setShowSurveyTarget] = useState(null);
+  const [editSurveyTarget, setEditSurveyTarget] = useState(null);
   const [surveyId, setSurveyId] = useState("");
   const [surveyName, setSurveyName] = useState("");
   const [lines, setLines] = useState([]);
@@ -193,11 +202,15 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       const draft = await loadDraft(person);
       if (existingProjectNumber) {
         try {
-          const response = await fetch(`/api/job-walk-projects/${encodeURIComponent(existingProjectNumber)}`);
+          const response = await fetch(
+            `/api/job-walk-projects/${encodeURIComponent(existingProjectNumber)}`,
+          );
           const data = await response.json();
           if (!cancelled && response.ok && data.project) {
             setProjectNumber(data.project.projectNumber);
-            setClientProjectId(data.project.clientProjectId || draft?.clientProjectId || "");
+            setClientProjectId(
+              data.project.clientProjectId || draft?.clientProjectId || "",
+            );
             setName(data.project.name || "");
             setCustomerName(data.project.customerName || "");
             setAddress(data.project.address || "");
@@ -207,7 +220,9 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
                 const surveyResponse = await fetch(
                   `/api/job-walk-projects/${encodeURIComponent(data.project.projectNumber)}/surveys/${encodeURIComponent(shareSurveyId)}`,
                 );
-                const surveyData = await surveyResponse.json().catch(() => ({}));
+                const surveyData = await surveyResponse
+                  .json()
+                  .catch(() => ({}));
                 if (surveyResponse.ok) shared = surveyData.survey;
               } catch {
                 shared = null;
@@ -231,10 +246,17 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
                 lines: nextLines,
                 step: 2,
                 projectNumber: data.project.projectNumber,
-                clientProjectId: data.project.clientProjectId || draft?.clientProjectId || "",
+                clientProjectId:
+                  data.project.clientProjectId || draft?.clientProjectId || "",
               });
-              router.replace(`/job-walk/new?project=${encodeURIComponent(data.project.projectNumber)}`);
-            } else if (draft && String(draft.projectNumber || "") === String(data.project.projectNumber)) {
+              router.replace(
+                `/job-walk/new?project=${encodeURIComponent(data.project.projectNumber)}`,
+              );
+            } else if (
+              draft &&
+              String(draft.projectNumber || "") ===
+                String(data.project.projectNumber)
+            ) {
               setSurveyId(draft.surveyId || "");
               setSurveyName(draft.surveyName || "");
               setLines(Array.isArray(draft.lines) ? draft.lines : []);
@@ -347,7 +369,6 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
     projectNumber,
     clientProjectId,
   ]);
-  
 
   useEffect(() => {
     if (!ready || !person) return undefined;
@@ -375,9 +396,12 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
         await Promise.all(
           list.map(async (survey) => {
             try {
-              const detailResponse = await fetch(`/api/surveys/${encodeURIComponent(survey.id)}`);
+              const detailResponse = await fetch(
+                `/api/surveys/${encodeURIComponent(survey.id)}`,
+              );
               const detail = await detailResponse.json();
-              if (detailResponse.ok && detail.survey) await saveSurvey(person, detail.survey);
+              if (detailResponse.ok && detail.survey)
+                await saveSurvey(person, detail.survey);
             } catch {
               /* a missing detail can still be loaded the next time this page is online */
             }
@@ -420,6 +444,21 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       cancelled = true;
     };
   }, [ready, person, projectNumber]);
+
+  async function refreshProjectSurveys() {
+    if (!projectNumber) return;
+    try {
+      const response = await fetch(
+        `/api/job-walk-projects/${encodeURIComponent(projectNumber)}/surveys`,
+      );
+      const data = await response.json();
+      if (response.ok) {
+        setProjectSurveys(Array.isArray(data.surveys) ? data.surveys : []);
+      }
+    } catch {
+      /* list unchanged */
+    }
+  }
 
   async function loadSubGroups() {
     if (!projectNumber) {
@@ -488,7 +527,9 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       }
       const path = String(data.path || "").trim();
       const url =
-        path && typeof window !== "undefined" ? `${window.location.origin}${path}` : path;
+        path && typeof window !== "undefined"
+          ? `${window.location.origin}${path}`
+          : path;
       setShareLinkTitle(shareTitleForGroup(group, { projectSurveys }));
       setShareLinkUrl(url);
       setShareLinkDrawerOpen(true);
@@ -528,7 +569,9 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       }
       setSelectedSurveyIds(new Set());
       await loadSubGroups();
-      setNotice(`Group created with ${ids.length} survey${ids.length === 1 ? "" : "s"}.`);
+      setNotice(
+        `Group created with ${ids.length} survey${ids.length === 1 ? "" : "s"}.`,
+      );
     } catch {
       setError("Network error. Try again.");
     } finally {
@@ -555,7 +598,9 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       const data = await response.json().catch(() => ({}));
       if (response.ok && data.survey) {
         setProjectSurveys((current) => {
-          const next = current.filter((item) => item.surveyId !== data.survey.surveyId);
+          const next = current.filter(
+            (item) => item.surveyId !== data.survey.surveyId,
+          );
           return [data.survey, ...next];
         });
       }
@@ -567,94 +612,125 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
   async function openSurvey(id) {
     const surveyKey = String(id || "").trim();
     if (!surveyKey) return;
-    const match = surveys.find((survey) => survey.id === surveyKey);
-    const saved = projectSurveys.find((survey) => survey.surveyId === surveyKey);
-    let nextName = match?.name || saved?.surveyName || surveyName || "";
-    let nextLines = surveyKey === surveyId ? lines : [];
-    let nextTemplateId = String(saved?.templateId || "").trim();
-    if (projectNumber && surveyId && surveyId !== surveyKey) {
-      await saveCurrentProjectSurvey(false);
-    }
-    if (!projectNumber && /^run_/.test(surveyKey)) {
+    const number = String(projectNumber || "").trim();
+    if (!number && /^run_/.test(surveyKey)) {
       setError("Open this survey from the project page.");
       return;
     }
-    if (projectNumber) {
-      try {
+
+    const match = surveys.find((survey) => survey.id === surveyKey);
+    const saved = projectSurveys.find(
+      (survey) => survey.surveyId === surveyKey,
+    );
+    let nextName = match?.name || saved?.surveyName || surveyName || "Survey";
+    let nextLines = surveyKey === surveyId ? lines : [];
+    let nextTemplateId =
+      String(saved?.templateId || "").trim() ||
+      (surveyKey.includes("JobWalkTemplate") ? surveyKey : "");
+
+    setEditSurveyTarget({
+      surveyId: surveyKey,
+      projectNumber: number,
+      templateId: nextTemplateId,
+      title: nextName,
+    });
+
+    try {
+      if (number && surveyId && surveyId !== surveyKey) {
+        await saveCurrentProjectSurvey(false);
+      }
+      if (number) {
         const response = await fetch(
-          `/api/job-walk-projects/${encodeURIComponent(projectNumber)}/surveys/${encodeURIComponent(surveyKey)}`,
+          `/api/job-walk-projects/${encodeURIComponent(number)}/surveys/${encodeURIComponent(surveyKey)}`,
         );
         const data = await response.json().catch(() => ({}));
         if (response.ok && data.survey) {
-          if (Array.isArray(data.survey.lines) && data.survey.lines.length > 0) {
+          if (
+            Array.isArray(data.survey.lines) &&
+            data.survey.lines.length > 0
+          ) {
             nextLines = data.survey.lines;
           }
           nextName = data.survey.surveyName || nextName;
           nextTemplateId =
             String(data.survey.templateId || "").trim() ||
-            (surveyKey.includes("JobWalkTemplate") ? surveyKey : nextTemplateId);
+            (surveyKey.includes("JobWalkTemplate")
+              ? surveyKey
+              : nextTemplateId);
+          setEditSurveyTarget((current) =>
+            current?.surveyId === surveyKey
+              ? {
+                  ...current,
+                  templateId: nextTemplateId,
+                  title: nextName,
+                }
+              : current,
+          );
         } else if (/^run_/.test(surveyKey)) {
           setError(
             data.error ||
               "Could not open this saved survey. Refresh the page and try again.",
           );
-          return;
-        }
-      } catch {
-        if (/^run_/.test(surveyKey)) {
-          setError("Could not load this saved survey.");
-          return;
         }
       }
+      setSurveyId(surveyKey);
+      setSurveyName(nextName);
+      setLines(nextLines);
+      if (person) {
+        await saveDraft(person, {
+          name,
+          customerName,
+          address,
+          surveyId: surveyKey,
+          ...(nextTemplateId ? { templateId: nextTemplateId } : {}),
+          surveyName: nextName,
+          lines: nextLines,
+          step: 1,
+          projectNumber: number,
+          clientProjectId,
+        });
+      }
+    } catch {
+      setError("Could not prepare this survey. Try again.");
     }
-    setSurveyId(surveyKey);
-    setSurveyName(nextName);
-    setLines(nextLines);
-    if (person) {
-      await saveDraft(person, {
-        name,
-        customerName,
-        address,
-        surveyId: surveyKey,
-        ...(nextTemplateId ? { templateId: nextTemplateId } : {}),
-        surveyName: nextName,
-        lines: nextLines,
-        step: 1,
-        projectNumber,
-        clientProjectId,
-      });
-    }
-    const projectQuery = projectNumber
-      ? `&project=${encodeURIComponent(projectNumber)}`
-      : "";
-    const templateQuery = nextTemplateId
-      ? `&template=${encodeURIComponent(nextTemplateId)}`
-      : "";
-    router.push(
-      `/job-walk/survey?surveyId=${encodeURIComponent(surveyKey)}${projectQuery}${templateQuery}`,
-    );
+  }
+
+  function closeEditSurveyDrawer() {
+    setEditSurveyTarget(null);
+    refreshProjectSurveys();
   }
 
   function shareSavedSurvey(survey) {
     const id = String(survey?.surveyId || "").trim();
     const number = String(projectNumber || "").trim();
     if (!id || !number) return;
-    router.push(
-      `/job-walk/ShowSurvey?surveyId=${encodeURIComponent(id)}&project=${encodeURIComponent(number)}`,
-    );
+    setShowSurveyTarget({
+      surveyId: id,
+      projectNumber: number,
+      title:
+        surveyDisplayTitle(survey) ||
+        String(survey?.surveyName || "").trim() ||
+        "Share survey",
+    });
   }
 
   function lineText(line) {
-    return typeof line === "string" ? line.trim() : String(line?.field1 || "").trim();
+    return typeof line === "string"
+      ? line.trim()
+      : String(line?.field1 || "").trim();
   }
 
   function rememberCustomer(value) {
     const next = normalizeCustomerName(value);
     const key = customerNameKey(next);
-    const match = customersRef.current.find((item) => customerNameKey(item) === key);
+    const match = customersRef.current.find(
+      (item) => customerNameKey(item) === key,
+    );
     const chosen = match || next;
     if (!match && next) {
-      const list = [...customersRef.current, chosen].sort((a, b) => a.localeCompare(b));
+      const list = [...customersRef.current, chosen].sort((a, b) =>
+        a.localeCompare(b),
+      );
       customersRef.current = list;
       setCustomers(list);
       if (person) saveCustomerList(person, list);
@@ -665,7 +741,12 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
 
   async function commitCustomer(value) {
     const { chosen, isNew } = rememberCustomer(value);
-    if (!chosen || !isNew || committedCustomer.current === customerNameKey(chosen)) return;
+    if (
+      !chosen ||
+      !isNew ||
+      committedCustomer.current === customerNameKey(chosen)
+    )
+      return;
     try {
       const response = await fetch("/api/customers", {
         method: "POST",
@@ -676,7 +757,8 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       if (response.ok) {
         const savedName = normalizeCustomerName(data.customer?.name) || chosen;
         committedCustomer.current = customerNameKey(savedName);
-        if (customerNameKey(savedName) !== customerNameKey(chosen)) rememberCustomer(savedName);
+        if (customerNameKey(savedName) !== customerNameKey(chosen))
+          rememberCustomer(savedName);
         return;
       }
       if (response.status === 401) await enqueueCustomer(person, chosen);
@@ -684,9 +766,12 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       await enqueueCustomer(person, chosen);
     }
   }
-  
 
-  async function persistJobWalkDraft({ nextStep, nextProjectNumber, nextClientId }) {
+  async function persistJobWalkDraft({
+    nextStep,
+    nextProjectNumber,
+    nextClientId,
+  }) {
     if (!person || !keepDraft.current) return;
     const existing = (await loadDraft(person)) || {};
     await saveDraft(person, {
@@ -716,20 +801,31 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
 
     if (projectNumber) {
       try {
-        const response = await fetch(`/api/job-walk-projects/${encodeURIComponent(projectNumber)}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-        });
+        const response = await fetch(
+          `/api/job-walk-projects/${encodeURIComponent(projectNumber)}`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+          },
+        );
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
           if (response.status === 401 || !navigator.onLine) {
-            return { projectNumber, clientProjectId: nextClientId, queued: true };
+            return {
+              projectNumber,
+              clientProjectId: nextClientId,
+              queued: true,
+            };
           }
           throw new Error(data.error || "Could not save this project.");
         }
         const number = data.project?.projectNumber || projectNumber;
-        return { projectNumber: number, clientProjectId: data.project?.clientProjectId || nextClientId, queued: false };
+        return {
+          projectNumber: number,
+          clientProjectId: data.project?.clientProjectId || nextClientId,
+          queued: false,
+        };
       } catch (patchError) {
         if (navigator.onLine && patchError?.message) throw patchError;
         return { projectNumber, clientProjectId: nextClientId, queued: true };
@@ -754,7 +850,11 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
         throw new Error(data.error || "Could not create this project.");
       }
     } catch (createError) {
-      if (navigator.onLine && createError?.message && !/network|fetch/i.test(createError.message)) {
+      if (
+        navigator.onLine &&
+        createError?.message &&
+        !/network|fetch/i.test(createError.message)
+      ) {
         throw createError;
       }
     }
@@ -764,7 +864,8 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
   }
 
   async function goNext() {
-    if (step === 0 && (!name.trim() || !normalizeCustomerName(customerName))) return;
+    if (step === 0 && (!name.trim() || !normalizeCustomerName(customerName)))
+      return;
     setError("");
     if (step === 0) {
       setCreatingProject(true);
@@ -779,11 +880,18 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
           nextProjectNumber,
           nextClientId: saved.clientProjectId,
         });
-        if (saved.projectNumber && saved.projectNumber !== existingProjectNumber) {
-          router.replace(`/job-walk/new?project=${encodeURIComponent(saved.projectNumber)}`);
+        if (
+          saved.projectNumber &&
+          saved.projectNumber !== existingProjectNumber
+        ) {
+          router.replace(
+            `/job-walk/new?project=${encodeURIComponent(saved.projectNumber)}`,
+          );
         }
         if (saved.queued && navigator.onLine) {
-          setNotice("Project details are saved on this phone and will sync when you are back online.");
+          setNotice(
+            "Project details are saved on this phone and will sync when you are back online.",
+          );
         }
         if (typeof window !== "undefined") {
           window.dispatchEvent(new CustomEvent("jobwalks-changed"));
@@ -824,7 +932,10 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
     const sharedLines =
       mode === "full"
         ? lines.map(lineText).filter(Boolean)
-        : lines.filter((line) => line?.PickSelected).map(lineText).filter(Boolean);
+        : lines
+            .filter((line) => line?.PickSelected)
+            .map(lineText)
+            .filter(Boolean);
     const payload = {
       name: name.trim(),
       customerName: customerName.trim(),
@@ -837,7 +948,8 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
       clientProjectId,
       createdAt: new Date().toISOString(),
     };
-    const conductedBy = person?.field1 || person?.Activefield1 || person?.name || "";
+    const conductedBy =
+      person?.field1 || person?.Activefield1 || person?.name || "";
     setError("");
     setNotice("");
     setSaving(true);
@@ -853,8 +965,11 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
         });
         const data = await response.json().catch(() => ({}));
         if (response.ok) {
-          shareText = data.jobWalk?.shareText || buildJobWalkShareText({ ...payload, conductedBy });
-          if (data.jobWalk?.projectNumber) setProjectNumber(data.jobWalk.projectNumber);
+          shareText =
+            data.jobWalk?.shareText ||
+            buildJobWalkShareText({ ...payload, conductedBy });
+          if (data.jobWalk?.projectNumber)
+            setProjectNumber(data.jobWalk.projectNumber);
         } else if (response.status === 401 || !navigator.onLine) {
           queuedBecause = response.status === 401 ? "signin" : "offline";
           await enqueueJobWalk({ person, body: payload });
@@ -885,7 +1000,9 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
         } else if (outcome === "shared") {
           setNotice(`Saved on this phone and shared. ${waiting}`);
         } else if (outcome === "copied") {
-          setNotice(`Saved on this phone. The survey text was copied. ${waiting}`);
+          setNotice(
+            `Saved on this phone. The survey text was copied. ${waiting}`,
+          );
         } else {
           setNotice(`Saved on this phone. ${waiting}`);
         }
@@ -909,36 +1026,50 @@ export function NewJobWalkForm({ projectNumber: projectNumberFromParent } = {}) 
     }
   }
 
- 
-console.log("step",step, "creatingProject", creatingProject);
+  console.log("drawerWalk11.projectNumber", projectNumber);
 
   const selectedCount = lines.filter((line) => line?.PickSelected).length;
   const companyId = person?.CompanyId || person?.companyId || "";
-  const conductedBy = person?.field1 || person?.Activefield1 || person?.name || "";
+  const conductedBy =
+    person?.field1 || person?.Activefield1 || person?.name || "";
 
   return (
     <OnSiteShell hideHeader>
-      {!ready ? <Typography sx={{ color: "text.secondary" }}>Loading…</Typography> : null}
+      {!ready ? (
+        <Typography sx={{ color: "text.secondary" }}>Loading…</Typography>
+      ) : null}
       {ready && !companyId ? (
-        <Alert severity="warning">This account is not linked to a company.</Alert>
+        <Alert severity="warning">
+          This account is not linked to a company.
+        </Alert>
       ) : null}
       {ready && companyId ? (
         <Stack spacing={2}>
           <Box>
-            {/* <Typography sx={{ color: ONSITE.MUTED, fontSize: "0.82rem" }}>
-              {steps[step]} · Step {step + 1} of 3
-            </Typography> */}
-            <Typography sx={{ fontWeight: 800, fontSize: "1.55rem", color: "text.primary", lineHeight: 1.2 }}>
+            <Typography sx={{ color: ONSITE.MUTED, fontSize: "0.82rem" }}>
+              {projectNumber}
+            </Typography>
+            <Typography
+              sx={{
+                fontWeight: 800,
+                fontSize: "1.55rem",
+                color: "text.primary",
+                lineHeight: 1.2,
+              }}
+            >
               {name.trim() || "New Job Walk"}
             </Typography>
             <Typography sx={{ color: "text.secondary", mt: 0.4 }}>
-              {[customerName, address].filter(Boolean).join(" · ") || "Add the customer and site details."}
+              {[customerName, address].filter(Boolean).join(" · ") ||
+                "Add the customer and site details."}
             </Typography>
           </Box>
 
           {error ? <Alert severity="error">{error}</Alert> : null}
           {offline ? (
-            <Alert severity="info">No signal. You are signed in from this phone.</Alert>
+            <Alert severity="info">
+              No signal. You are signed in from this phone.
+            </Alert>
           ) : usingCachedSurveys ? (
             <Alert severity="info">Using surveys saved on this phone.</Alert>
           ) : null}
@@ -1006,11 +1137,24 @@ console.log("step",step, "creatingProject", creatingProject);
           {step === 1 ? (
             <Stack spacing={1.25}>
               {listError ? <Alert severity="error">{listError}</Alert> : null}
-              <Stack direction="row" alignItems="baseline" justifyContent="space-between" sx={{ px: 0.25, pt: 0.5 }}>
-                <Typography sx={{ fontWeight: 800, fontSize: "1.15rem", color: "text.primary" }}>
+              <Stack
+                direction="row"
+                alignItems="baseline"
+                justifyContent="space-between"
+                sx={{ px: 0.25, pt: 0.5 }}
+              >
+                <Typography
+                  sx={{
+                    fontWeight: 800,
+                    fontSize: "1.15rem",
+                    color: "text.primary",
+                  }}
+                >
                   Surveys
                 </Typography>
-                <Typography sx={{ color: "text.secondary", fontSize: "0.82rem" }}>
+                <Typography
+                  sx={{ color: "text.secondary", fontSize: "0.82rem" }}
+                >
                   {projectSurveys.length} saved
                 </Typography>
               </Stack>
@@ -1024,7 +1168,9 @@ console.log("step",step, "creatingProject", creatingProject);
                     key={survey.id || survey.surveyId}
                     selectable
                     selected={selectedSurveyIds.has(survey.surveyId)}
-                    onSelectedChange={(checked) => setSurveySelected(survey.surveyId, checked)}
+                    onSelectedChange={(checked) =>
+                      setSurveySelected(survey.surveyId, checked)
+                    }
                     title={surveyDisplayTitle(survey)}
                     subtitle={surveyCardSubtitle(survey)}
                     badge={survey.status || "Saved"}
@@ -1037,19 +1183,32 @@ console.log("step",step, "creatingProject", creatingProject);
           ) : null}
 
           {step === 2 ? (
-            <Stack spacing={1.5} sx={cardSx}>
+            <Stack
+              spacing={1.5}
+              sx={cardSx}
+            >
               <Typography sx={{ color: "text.secondary" }}>
-                {surveyName ? `Survey: ${surveyName}` : "Choose a survey before sharing."}
-                {selectedCount > 0 ? ` ${selectedCount} line${selectedCount === 1 ? "" : "s"} selected.` : ""}
+                {surveyName
+                  ? `Survey: ${surveyName}`
+                  : "Choose a survey before sharing."}
+                {selectedCount > 0
+                  ? ` ${selectedCount} line${selectedCount === 1 ? "" : "s"} selected.`
+                  : ""}
               </Typography>
               {conductedBy ? (
-                <Typography sx={{ color: "text.primary", fontWeight: 700 }}>{conductedBy}</Typography>
+                <Typography sx={{ color: "text.primary", fontWeight: 700 }}>
+                  {conductedBy}
+                </Typography>
               ) : null}
               <Button
                 variant="contained"
                 disabled={saving || saved || selectedCount === 0}
                 onClick={() => share("selected")}
-                sx={{ bgcolor: ONSITE.ORANGE, "&:hover": { bgcolor: "#DC7A16" }, borderRadius: "14px" }}
+                sx={{
+                  bgcolor: ONSITE.ORANGE,
+                  "&:hover": { bgcolor: "#DC7A16" },
+                  borderRadius: "14px",
+                }}
               >
                 Share selected information from survey
               </Button>
@@ -1075,7 +1234,10 @@ console.log("step",step, "creatingProject", creatingProject);
           ) : null}
 
           {step < 2 ? (
-            <Stack direction="row" spacing={1.25}>
+            <Stack
+              direction="row"
+              spacing={1.25}
+            >
               {/*
               step > 0 ? (
                 <Button
@@ -1097,9 +1259,15 @@ console.log("step",step, "creatingProject", creatingProject);
                   creatingGroup ||
                   (step === 0 && (!name.trim() || !customerName.trim())) ||
                   (step === 1 &&
-                    (!projectNumber || projectSurveys.length === 0 || selectedSurveyIds.size === 0))
+                    (!projectNumber ||
+                      projectSurveys.length === 0 ||
+                      selectedSurveyIds.size === 0))
                 }
-                sx={{ bgcolor: ONSITE.ORANGE, "&:hover": { bgcolor: "#DC7A16" }, borderRadius: "14px" }}
+                sx={{
+                  bgcolor: ONSITE.ORANGE,
+                  "&:hover": { bgcolor: "#DC7A16" },
+                  borderRadius: "14px",
+                }}
               >
                 {creatingProject
                   ? "Saving project…"
@@ -1139,16 +1307,27 @@ console.log("step",step, "creatingProject", creatingProject);
         </Stack>
       ) : null}
 
-      <Dialog open={Boolean(sharePreview)} onClose={() => setSharePreview("")} fullWidth maxWidth="sm">
-        <DialogTitle>Shared survey</DialogTitle>
+      <Dialog
+        open={Boolean(sharePreview)}
+        onClose={() => setSharePreview("")}
+        fullWidth
+        maxWidth="sm"
+      >
+        <DialogTitle>Shared survey 222</DialogTitle>
         <DialogContent>
-          <Typography sx={{ whiteSpace: "pre-wrap" }}>{sharePreview}</Typography>
+          <Typography sx={{ whiteSpace: "pre-wrap" }}>
+            {sharePreview}
+          </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setSharePreview("")}>Close</Button>
           <Button
             component={Link}
-            href={projectNumber ? `/job-walk/project/${projectNumber}` : "/dashboard"}
+            href={
+              projectNumber
+                ? `/job-walk/project/${projectNumber}`
+                : "/dashboard"
+            }
             variant="contained"
           >
             {projectNumber ? "Open project" : "Dashboard"}
@@ -1156,17 +1335,74 @@ console.log("step",step, "creatingProject", creatingProject);
         </DialogActions>
       </Dialog>
       <ActionDrawer
+        stacked
         open={shareLinkDrawerOpen}
         title={shareLinkTitle.trim() || "Share link"}
         onClose={() => setShareLinkDrawerOpen(false)}
       >
-        <ClipboardCopy copyText={shareLinkUrl} newtitle={shareLinkTitle} />
+        <ClipboardCopy
+          copyText={shareLinkUrl}
+          newtitle={shareLinkTitle}
+        />
+      </ActionDrawer>
+      <ActionDrawer
+        stacked
+        open={Boolean(editSurveyTarget)}
+        title={editSurveyTarget?.title || "Survey"}
+        onClose={closeEditSurveyDrawer}
+      >
+        {editSurveyTarget ? (
+          <Suspense
+            fallback={
+              <Typography sx={{ color: "text.secondary" }}>
+                Loading survey…
+              </Typography>
+            }
+          >
+            <SurveyPanel
+              key={`${editSurveyTarget.projectNumber}::${editSurveyTarget.surveyId}::${editSurveyTarget.templateId || ""}`}
+              surveyId={editSurveyTarget.surveyId}
+              projectNumber={editSurveyTarget.projectNumber}
+              templateId={editSurveyTarget.templateId || ""}
+              onClose={closeEditSurveyDrawer}
+            />
+          </Suspense>
+        ) : null}
+      </ActionDrawer>
+      <ActionDrawer
+        stacked
+        open={Boolean(showSurveyTarget)}
+        title={showSurveyTarget?.title || "Share survey"}
+        onClose={() => setShowSurveyTarget(null)}
+      >
+        {showSurveyTarget ? (
+          <Suspense
+            fallback={
+              <Typography sx={{ color: "text.secondary" }}>
+                Loading survey…
+              </Typography>
+            }
+          >
+            <ShowSurveyPanel
+              key={`${showSurveyTarget.projectNumber}::${showSurveyTarget.surveyId}`}
+              surveyId={showSurveyTarget.surveyId}
+              projectNumber={showSurveyTarget.projectNumber}
+              onClose={() => setShowSurveyTarget(null)}
+            />
+          </Suspense>
+        ) : null}
       </ActionDrawer>
     </OnSiteShell>
   );
 }
 
-export default function NewJobWalkPage() {
+/** Embed in dashboard drawer; pass `projectNumber` from the selected job walk. */
+export function DisplayProject({ projectNumber }) {
+  const number = String(projectNumber || "").trim();
+  return <NewJobWalkForm key={number} projectNumber={number} />;
+}
+
+export default function DisplayProjectPage() {
   return (
     <Suspense fallback={null}>
       <NewJobWalkForm />

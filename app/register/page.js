@@ -27,7 +27,8 @@ function RegisterForm() {
   const [loading, setLoading] = useState(false);
 
   function update(field) {
-    return (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
+    return (event) =>
+      setForm((current) => ({ ...current, [field]: event.target.value }));
   }
 
   async function onSubmit(event) {
@@ -59,12 +60,20 @@ function RegisterForm() {
 
   return (
     <AppShell title="New contractor">
-      <Card elevation={0} sx={{ boxShadow: "0 10px 40px rgba(15,18,24,0.08)" }}>
+      <Card
+        elevation={0}
+        sx={{ boxShadow: "0 10px 40px rgba(15,18,24,0.08)" }}
+      >
         <CardContent sx={{ p: 3 }}>
           <form onSubmit={onSubmit}>
             <Stack spacing={2}>
               {error ? <Alert severity="error">{error}</Alert> : null}
-              <TextField label="Name" value={form.name} onChange={update("name")} required />
+              <TextField
+                label="Name"
+                value={form.name}
+                onChange={update("name")}
+                required
+              />
               <TextField
                 label="Email"
                 type="email"
@@ -93,7 +102,11 @@ function RegisterForm() {
                 multiline
                 minRows={2}
               />
-              <Button type="submit" variant="contained" disabled={loading}>
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={loading}
+              >
                 {loading ? "Saving…" : "Save and send code"}
               </Button>
             </Stack>

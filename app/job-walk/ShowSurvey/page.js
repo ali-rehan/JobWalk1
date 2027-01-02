@@ -36,14 +36,23 @@ function cloneLines(nextLines) {
   }));
 }
 
-function SurveyFormPage() {
+function SurveyFormPage({
+  surveyId: surveyIdFromParent,
+  projectNumber: projectNumberFromParent,
+  onClose,
+} = {}) {
   const theme = useTheme();
   const fieldSx = formFieldSx(theme);
   const cardSx = { ...formCardSx(theme), mb: 1.5, color: theme.palette.text.primary };
   const router = useRouter();
   const searchParams = useSearchParams();
-  const querySurveyId = String(searchParams.get("surveyId") || "").trim();
-  const queryProjectNumber = String(searchParams.get("project") || "").trim();
+  const embedded = typeof onClose === "function";
+  const querySurveyId = String(
+    surveyIdFromParent ?? searchParams.get("surveyId") ?? "",
+  ).trim();
+  const queryProjectNumber = String(
+    projectNumberFromParent ?? searchParams.get("project") ?? "",
+  ).trim();
   const { person, ready, offline } = useSignedInPerson();
   const [draft, setDraft] = useState(null);
   const [surveyId, setSurveyId] = useState(querySurveyId);
@@ -534,25 +543,25 @@ let ShowDatatt = {
   async function goBack() {
     await persistDraft(linesRef.current);
     await saveProjectSurvey(linesRef.current, true);
+    if (embedded) {
+      onClose();
+      return;
+    }
     const projectNumber = String(
       draftRef.current?.projectNumber || queryProjectNumber || "",
     ).trim();
     router.push(
       projectNumber
-        ? `/job-walk/DisplayProject?project=${encodeURIComponent(projectNumber)}`
-        : "/job-walk/DisplayProject",
+        ? `/job-walk/new?project=${encodeURIComponent(projectNumber)}`
+        : "/job-walk/new",
     );
   }
 
   
 
 
-  return (
-    <OnSiteShell
-      backLabel="Job walk"
-      title={surveyName || "Survey"}
-      onBack={goBack}
-    >
+  const body = (
+    <>
       {!ready || loading ? (
         <Typography sx={{ color: "text.secondary" }}>Loading survey…</Typography>
       ) : null}
@@ -674,6 +683,7 @@ let ShowDatatt = {
         </Button>
       </Stack>
       <ActionDrawer
+        stackLevel={embedded ? 2 : 1}
         open={shareLinkDrawerOpen}
         title={shareLinkTitle.trim() || name.trim() || "Share link"}
         onClose={() => setShareLinkDrawerOpen(false)}
@@ -683,8 +693,27 @@ let ShowDatatt = {
           newtitle={shareLinkTitle.trim() || name.trim() || "Share link"}
         />
       </ActionDrawer>
+    </>
+  );
+
+  if (embedded) {
+    return body;
+  }
+
+  return (
+    <OnSiteShell
+      backLabel="Job walk"
+      title={surveyName || "Survey"}
+      onBack={goBack}
+    >
+      {body}
     </OnSiteShell>
   );
+}
+
+/** Embed selected-share UI in a parent ActionDrawer (e.g. DisplayProject). */
+export function ShowSurveyPanel(props) {
+  return <SurveyFormPage {...props} />;
 }
 
 export default function JobWalkSurveyPage() {

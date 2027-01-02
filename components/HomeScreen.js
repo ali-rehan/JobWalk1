@@ -761,7 +761,7 @@ export default function HomeScreen() {
                         component={Link}
                         href={
                           walk.projectNumber
-                            ? `/job-walk/DisplayProject?project=${encodeURIComponent(walk.projectNumber)}`
+                            ? `/job-walk/new?project=${encodeURIComponent(walk.projectNumber)}`
                             : "/dashboard"
                         }
                         sx={{

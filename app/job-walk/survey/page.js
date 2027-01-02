@@ -63,17 +63,31 @@ function cloneLines(nextLines) {
   }));
 }
 
-function SurveyFormPage() {
+function SurveyFormPage({
+  surveyId: surveyIdFromParent,
+  projectNumber: projectNumberFromParent,
+  templateId: templateIdFromParent,
+  startFresh: startFreshFromParent,
+  onClose,
+} = {}) {
   const theme = useTheme();
   const fieldSx = formFieldSx(theme);
   const cardSx = { ...formCardSx(theme), mb: 1.5 };
   const outlinedSx = outlineButtonSx(theme);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const querySurveyId = String(searchParams.get("surveyId") || "").trim();
-  const queryProjectNumber = String(searchParams.get("project") || "").trim();
-  const queryTemplateId = String(searchParams.get("template") || "").trim();
-  const startFreshVisit = searchParams.get("fresh") === "1";
+  const embedded = typeof onClose === "function";
+  const querySurveyId = String(
+    surveyIdFromParent ?? searchParams.get("surveyId") ?? "",
+  ).trim();
+  const queryProjectNumber = String(
+    projectNumberFromParent ?? searchParams.get("project") ?? "",
+  ).trim();
+  const queryTemplateId = String(
+    templateIdFromParent ?? searchParams.get("template") ?? "",
+  ).trim();
+  const startFreshVisit =
+    startFreshFromParent === true || searchParams.get("fresh") === "1";
   const { person, ready, offline } = useSignedInPerson();
   const [draft, setDraft] = useState(null);
   const [surveyId, setSurveyId] = useState(querySurveyId);
@@ -535,6 +549,10 @@ function SurveyFormPage() {
   async function goBack() {
     await persistDraft(linesRef.current);
     await saveProjectSurvey(linesRef.current, true);
+    if (embedded) {
+      onClose();
+      return;
+    }
     const projectNumber = String(
       draftRef.current?.projectNumber || queryProjectNumber || "",
     ).trim();
@@ -557,12 +575,8 @@ function SurveyFormPage() {
     updateLines(nextLines);
   }
 
-  return (
-    <OnSiteShell
-      backLabel="Job walk"
-      title={surveyName || "Survey"}
-      onBack={goBack}
-    >
+  const body = (
+    <>
       {!ready || loading ? (
         <Typography sx={{ color: "text.secondary" }}>Loading survey…</Typography>
       ) : null}
@@ -652,8 +666,27 @@ function SurveyFormPage() {
       >
         Done
       </Button>
+    </>
+  );
+
+  if (embedded) {
+    return body;
+  }
+
+  return (
+    <OnSiteShell
+      backLabel="Job walk"
+      title={surveyName || "Survey"}
+      onBack={goBack}
+    >
+      {body}
     </OnSiteShell>
   );
+}
+
+/** Embed survey editor in a parent ActionDrawer (e.g. DisplayProject). */
+export function SurveyPanel(props) {
+  return <SurveyFormPage {...props} />;
 }
 
 export default function JobWalkSurveyPage() {

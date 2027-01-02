@@ -7,14 +7,18 @@ import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import DisplaySurveyFormEachLine from "@/components/DisplaySurveyFormEachLine";
 import OnSiteShell, { ONSITE } from "@/components/OnSiteShell";
+import { formCardSx } from "@/lib/onSiteFormSx";
 
 function noopUpdateLines(lines) {
   return lines;
 }
 
 function PublicSharedSubGroupPage() {
+  const theme = useTheme();
+  const infoCardSx = { ...formCardSx(theme), border: 1, borderColor: "divider" };
   const searchParams = useSearchParams();
   const projectNumber = String(searchParams.get("project") || "").trim();
   const subProjectId = String(searchParams.get("group") || "").trim();
@@ -99,26 +103,24 @@ function PublicSharedSubGroupPage() {
               const surveyTitle = survey.surveyName || survey.surveyId || "Survey";
               return (
                 <Stack key={survey.surveyId || surveyTitle} spacing={1.5}>
-                  <Typography sx={{ fontWeight: 800, fontSize: "1.05rem", color: ONSITE.NAVY }}>
+                  <Typography
+                    sx={{ fontWeight: 800, fontSize: "1.05rem", color: "text.primary" }}
+                  >
                     {surveyTitle}
                   </Typography>
                   {(survey.equipmentTag || survey.typicalFor) && (
-                    <Stack
-                      spacing={0.75}
-                      sx={{
-                        bgcolor: "#fff",
-                        borderRadius: "20px",
-                        p: 2,
-                        boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
-                      }}
-                    >
+                    <Stack spacing={0.75} sx={infoCardSx}>
                       {survey.equipmentTag ? (
-                        <Typography sx={{ fontSize: 18, fontWeight: 600 }}>
+                        <Typography
+                          sx={{ fontSize: 18, fontWeight: 600, color: "text.primary" }}
+                        >
                           Equipment tag: {survey.equipmentTag}
                         </Typography>
                       ) : null}
                       {survey.typicalFor ? (
-                        <Typography sx={{ fontSize: 16, fontWeight: 600 }}>
+                        <Typography
+                          sx={{ fontSize: 16, fontWeight: 600, color: "text.primary" }}
+                        >
                           Quantity (typical): {survey.typicalFor}
                         </Typography>
                       ) : null}

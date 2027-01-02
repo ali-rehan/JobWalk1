@@ -1,6 +1,13 @@
 import { errorResponse, json } from "@/lib/http";
-import { resolvePublicSurveyShare } from "@/lib/publicSurveyShare";
-import { getNameplatePhoto, surveyPhotoKeyPrefix } from "@/lib/s3";
+import { getProjectSurvey } from "@/lib/projectSurveys";
+import {
+  resolvePublicSurveyShare,
+  surveyPhotoS3KeysFromLines,
+} from "@/lib/publicSurveyShare";
+import {
+  getNameplatePhoto,
+  surveyPhotoProjectPrefix,
+} from "@/lib/s3";
 
 export async function GET(request) {
   try {
@@ -19,12 +26,21 @@ export async function GET(request) {
       return json({ error: "This shared survey link is not valid." }, 404);
     }
 
-    const prefix = surveyPhotoKeyPrefix(
+    const projectPrefix = surveyPhotoProjectPrefix(
       access.companyId,
       access.projectNumber,
-      access.surveyId,
     );
-    if (!key.startsWith(prefix) || key.includes("..")) {
+    if (!key.startsWith(projectPrefix) || key.includes("..")) {
+      return json({ error: "Photo not found." }, 404);
+    }
+
+    const survey = await getProjectSurvey({
+      companyId: access.companyId,
+      projectNumber: access.projectNumber,
+      surveyId: access.surveyId,
+    });
+    const allowedKeys = surveyPhotoS3KeysFromLines(survey?.lines);
+    if (!allowedKeys.has(key)) {
       return json({ error: "Photo not found." }, 404);
     }
 
@@ -32,7 +48,7 @@ export async function GET(request) {
     const body = await object.Body.transformToByteArray();
     return new Response(body, {
       headers: {
-        "Content-Type": "image/jpeg",
+        "Content-Type": object.ContentType || "image/jpeg",
         "Cache-Control": "private, max-age=3600",
       },
     });

@@ -495,7 +495,6 @@ export default function InteractiveList(props) {
                 ref={photoInputRef}
                 type="file"
                 accept="image/*"
-                capture="environment"
                 hidden
                 onChange={onPickPhoto}
               />
@@ -504,7 +503,7 @@ export default function InteractiveList(props) {
                   <IconButton
                     onClick={AddMessage}
                     disabled={readingPhoto || Boolean(markupImage)}
-                    aria-label="Take picture"
+                    aria-label="Add picture"
                   >
                     <PhotoCameraIcon />
                   </IconButton>

@@ -8,8 +8,8 @@ export async function GET(_request, { params }) {
     const { projectNumber, surveyId } = await params;
     const survey = await getProjectSurvey({
       companyId,
-      projectNumber: String(projectNumber || "").trim(),
-      surveyId: decodeURIComponent(String(surveyId || "")).trim(),
+      projectNumber,
+      surveyId,
     });
     if (!survey) return json({ error: "Survey not found." }, 404);
     return json({ survey });

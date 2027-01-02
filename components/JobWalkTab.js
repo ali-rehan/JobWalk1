@@ -19,7 +19,7 @@ import Typography from "@mui/material/Typography";
 import CardHeader from "@mui/material/CardHeader";
 import { listPendingJobWalks } from "@/lib/offlineDb";
 import ActionDrawer from "@/components/ActionDrawer";
-import { NewJobWalkForm } from "@/app/job-walk/new/NewJobWalkForm";
+import { DisplayProject } from "@/app/job-walk/DisplayProject/page";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import IconButton from "@mui/material/IconButton";
 
@@ -118,7 +118,9 @@ export default function JobWalkTab() {
       } catch {
         if (!cancelled) {
           setWalks([]);
-          setError("No signal. Job walks saved on this phone are listed above.");
+          setError(
+            "No signal. Job walks saved on this phone are listed above.",
+          );
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -133,7 +135,13 @@ export default function JobWalkTab() {
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return pending;
     return pending.filter((item) => {
-      const haystack = [item.body?.name, item.body?.customerName, item.body?.address].join(" ").toLowerCase();
+      const haystack = [
+        item.body?.name,
+        item.body?.customerName,
+        item.body?.address,
+      ]
+        .join(" ")
+        .toLowerCase();
       return words.every((word) => haystack.includes(word));
     });
   }, [pending, search]);
@@ -142,21 +150,30 @@ export default function JobWalkTab() {
     const words = search.toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return walks;
     return walks.filter((walk) => {
-      const haystack = [walk.name, walk.customerName, walk.address, walk.conductedBy]
+      const haystack = [
+        walk.name,
+        walk.customerName,
+        walk.address,
+        walk.conductedBy,
+      ]
         .join(" ")
         .toLowerCase();
       return words.every((word) => haystack.includes(word));
     });
   }, [walks, search]);
 
-
+  console.log("drawerWalk11", drawerWalk);
   return (
     <Stack spacing={2}>
       <Box
         sx={{
           display: "grid",
           gap: 2,
-          gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "180px 180px 1fr" },
+          gridTemplateColumns: {
+            xs: "1fr",
+            sm: "1fr 1fr",
+            md: "180px 180px 1fr",
+          },
         }}
       >
         <TextField
@@ -181,12 +198,17 @@ export default function JobWalkTab() {
         />
       </Box>
 
-      {datesInvalid ? <Alert severity="warning">The from date is after the to date.</Alert> : null}
+      {datesInvalid ? (
+        <Alert severity="warning">The from date is after the to date.</Alert>
+      ) : null}
       {syncNote ? <Alert severity="warning">{syncNote}</Alert> : null}
       {visiblePending.length > 0 ? (
         <Stack spacing={1}>
           {visiblePending.map((item) => (
-            <Alert key={item.id} severity="info">
+            <Alert
+              key={item.id}
+              severity="info"
+            >
               Waiting to upload: {item.body?.name || "Job walk"}
               {item.body?.customerName ? ` — ${item.body.customerName}` : ""}
               {item.createdAt ? ` — ${formatDateTime(item.createdAt)}` : ""}
@@ -199,7 +221,9 @@ export default function JobWalkTab() {
         <Typography sx={{ color: "#7B8494" }}>Loading job walks…</Typography>
       ) : null}
       {!loading && !datesInvalid && !error && visible.length === 0 ? (
-        <Typography sx={{ color: "#7B8494" }}>No job walks in this date range.</Typography>
+        <Typography sx={{ color: "#7B8494" }}>
+          No job walks in this date range.
+        </Typography>
       ) : null}
 
       {visible.length > 0 ? (
@@ -220,11 +244,11 @@ export default function JobWalkTab() {
                   <TableRow
                     key={walk.id}
                     hover
-                  //  onClick={() => openJobWalkEditor(router, walk)}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setDrawerWalk(walk);
-                  }}
+                    //  onClick={() => openJobWalkEditor(router, walk)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setDrawerWalk(walk);
+                    }}
                     sx={{ cursor: "pointer" }}
                   >
                     <TableCell>{walk.name}</TableCell>
@@ -238,35 +262,50 @@ export default function JobWalkTab() {
             </Table>
           </TableContainer>
 
-          <Stack spacing={1.5} sx={{ display: { xs: "flex", md: "none" } }}>
+          <Stack
+            spacing={1.5}
+            sx={{ display: { xs: "flex", md: "none" } }}
+          >
             {visible.map((walk) => (
-              <Card key={walk.id} elevation={0}>
+              <Card
+                key={walk.id}
+                elevation={0}
+              >
                 <CardHeader
-              title={<Typography variant="subtitle1">{walk.name}</Typography>}
-              action={
-                <IconButton
-                  aria-label="Job walk options"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setDrawerWalk(walk);
-                  }}
-                >
-                  <MoreVertIcon />
-                </IconButton>
-              }
-            />
+                  title={
+                    <Typography variant="subtitle1">{walk.name}</Typography>
+                  }
+                  action={
+                    <IconButton
+                      aria-label="Job walk options"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setDrawerWalk(walk);
+                      }}
+                    >
+                      <MoreVertIcon />
+                    </IconButton>
+                  }
+                />
                 <CardContent>
-                  
                   {/* <Typography color="text.secondary" variant="body2">
                     {walk.projectNumber ? `Project ${walk.projectNumber}` : "No project number"}
                   </Typography> */}
-                  <Typography color="text.secondary" variant="body2">
+                  <Typography
+                    color="text.secondary"
+                    variant="body2"
+                  >
                     {walk.locationCustomer || "—"}
                   </Typography>
-                  <Typography variant="body2" sx={{ mt: 1 }}>
+                  <Typography
+                    variant="body2"
+                    sx={{ mt: 1 }}
+                  >
                     {formatDateTime(walk.dateTime)}
                   </Typography>
-                  <Typography variant="body2">{walk.conductedBy || "—"}</Typography>
+                  <Typography variant="body2">
+                    {walk.conductedBy || "—"}
+                  </Typography>
                 </CardContent>
               </Card>
             ))}
@@ -279,9 +318,18 @@ export default function JobWalkTab() {
         title={drawerWalk?.name || "Job walk"}
         onClose={() => setDrawerWalk(null)}
       >
-        {drawerWalk ? (
-          <Suspense fallback={<Typography sx={{ color: "#7B8494" }}>Loading job walk…</Typography>}>
-            <NewJobWalkForm projectNumber={drawerWalk.projectNumber} />
+        {drawerWalk && drawerWalk.projectNumber ? (
+          <Suspense
+            fallback={
+              <Typography sx={{ color: "#7B8494" }}>
+                Loading job walk…
+              </Typography>
+            }
+          >
+            <DisplayProject
+              key={drawerWalk.projectNumber}
+              projectNumber={drawerWalk.projectNumber}
+            />
           </Suspense>
         ) : null}
       </ActionDrawer>
