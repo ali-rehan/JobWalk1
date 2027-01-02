@@ -43,22 +43,26 @@ export default function CheckInSignInCard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ channel, identifier }),
       });
+
       const data = await response.json();
+
+      console.log("[AWS auth/lookup - data]", data);
+
       if (data.debug?.length) {
         console.log("[AWS auth/lookup]", data.debug);
       }
 
-      if (response.status === 404) {
-        const params = new URLSearchParams({
-          channel,
-          identifier,
-        });
-        router.push(`/register?${params.toString()}`);
-        return;
-      }
+      // if (response.status === 404) {
+      //   const params = new URLSearchParams({
+      //     channel,
+      //     identifier,
+      //   });
+      //   router.push(`/register?${params.toString()}`);
+      //   return;
+      // }
 
-      if (!response.ok) {
-        setError(data.error || "Could not look up this account.");
+      if (!response.ok || data.status === 404 || response.status === 404) {
+        setError(data.error || data.status === 404 ? "Could not find this account." : "Could not look up this account.");
         return;
       }
 

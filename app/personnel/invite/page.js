@@ -7,7 +7,9 @@ import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import { useTheme } from "@mui/material/styles";
 import OnSiteShell, { ONSITE } from "@/components/OnSiteShell";
+import { formCardSx, formFieldSx } from "@/lib/onSiteFormSx";
 
 const emptyForm = {
   name: "",
@@ -17,16 +19,10 @@ const emptyForm = {
   zipCode: "",
 };
 
-function fieldSx() {
-  return {
-    "& .MuiOutlinedInput-root": {
-      bgcolor: "#fff",
-      borderRadius: "14px",
-    },
-  };
-}
-
 function PersonnelInvitePage() {
+  const theme = useTheme();
+  const fieldSx = formFieldSx(theme);
+  const cardSx = formCardSx(theme);
   const searchParams = useSearchParams();
   const inviterCompanyId = String(searchParams.get("companyId") || "").trim();
   const inviterCompanyName = String(searchParams.get("companyName") || "").trim();
@@ -129,7 +125,7 @@ function PersonnelInvitePage() {
         <Alert severity="error">This invite link is missing company or role information.</Alert>
       ) : null}
       {!linkInvalid && inviterCompanyName ? (
-        <Typography sx={{ color: ONSITE.MUTED, mb: 2 }}>
+        <Typography sx={{ color: theme.palette.text.secondary, mb: 2 }}>
           Invited to <strong>{inviterCompanyName}</strong> · {position}
         </Typography>
       ) : null}
@@ -140,26 +136,21 @@ function PersonnelInvitePage() {
           component="form"
           spacing={2}
           onSubmit={onSubmit}
-          sx={{
-            bgcolor: "#fff",
-            borderRadius: "20px",
-            p: 2,
-            boxShadow: "0 8px 24px rgba(27,36,48,0.06)",
-          }}
+          sx={cardSx}
         >
           <TextField
             label="Your name"
             value={form.name}
             onChange={update("name")}
             required
-            sx={fieldSx()}
+            sx={fieldSx}
           />
           <TextField
             label="Your company name"
             value={form.personCompanyName}
             onChange={update("personCompanyName")}
             required
-            sx={fieldSx()}
+            sx={fieldSx}
           />
           <TextField
             label="Company Email"
@@ -167,7 +158,7 @@ function PersonnelInvitePage() {
             value={form.email}
             onChange={update("email")}
             required
-            sx={fieldSx()}
+            sx={fieldSx}
           />
           <TextField
             label="Mobile number"
@@ -175,7 +166,7 @@ function PersonnelInvitePage() {
             value={form.mobile}
             onChange={update("mobile")}
             required
-            sx={fieldSx()}
+            sx={fieldSx}
           />
           <TextField
             label="Office Zip code"
@@ -183,7 +174,7 @@ function PersonnelInvitePage() {
             onChange={update("zipCode")}
             required
             inputProps={{ inputMode: "numeric" }}
-            sx={fieldSx()}
+            sx={fieldSx}
           />
           <Button
             type="submit"
